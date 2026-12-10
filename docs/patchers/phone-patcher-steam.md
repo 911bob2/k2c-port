@@ -141,13 +141,21 @@ and the download's speed.
 
 ## What users should be told
 
-For the README, when the patcher is released. The first two points are from this project's
-earlier research and were not checked again here:
+What the README says, and why:
 
-- The patcher is not made or approved by Valve. It signs in as a Steam client would, with an
-  open-source library, and downloads only what the account owns. No statement of Valve allowing
-  or forbidding such clients was found; Steam Support lists use of an "unauthorized (hacked)
-  Steam client" among reasons for account restrictions. Using it is the player's own decision.
+- The patchers are not made or approved by Valve, and neither is JavaSteam: it is a community Java
+  port of SteamKit2 (SteamRE, "Steam Reverse Engineering"). Valve's own tools are the Steam client,
+  its console (`download_depot`, the "download it yourself" route) and SteamCMD.
+- The same way of downloading is common in community projects, checked on 2026-12-10:
+  DepotDownloader (SteamKit2, since 2013, about 3,600 GitHub stars), which the downloaders of
+  Operation Throwback (old Rainbow Six Siege builds, owners only) and BS Manager (Beat Saber
+  versions) are built on; ArchiSteamFarm (SteamKit2, since 2015, about 13,900 stars); the Android
+  clients GameNative (JavaSteam, about 12,300 stars) and Pluvia (JavaSteam). No statement of Valve
+  allowing or forbidding such clients was found. Steam Support lists use of an "unauthorized
+  (hacked) Steam client" among reasons for account restrictions; the community reports found
+  (forum threads, not Valve statements) name no action against accounts for downloading owned
+  games. The README says Valve "does not usually act" on that basis;
+  that is the project's wording, and using the patcher stays the player's decision.
 - The Steam Subscriber Agreement makes the account holder responsible for the account and its
   password. The patcher sends the password to Steam only; the source is there to check that.
 - Steam treats it as a new device: an e-mail about a new sign-in may follow, and the device

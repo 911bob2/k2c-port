@@ -68,13 +68,21 @@ Android and browser players can play together when both have the same game versi
 <!-- Sources: docs/patchers/phone-patcher-steam.md, "What users should be told";
      docs/patchers/pc-patcher.md (the PC's device name and session). -->
 
-The patchers are not made or approved by Valve. They sign in as a Steam client would, with the
-open-source JavaSteam library, and download only what the account owns. Steam lists use of an
-"unauthorized" client among reasons for account restrictions; using it is your decision. Your
-password goes to Steam only and is not saved. Steam treats the patcher as a new device ("K2C Port
-patcher (Android)" or "K2C Port patcher (PC)"): you may get an e-mail about it, and you can remove
-it in Steam's settings. If you would rather not sign in, download the game yourself (base game
-only).
+The patchers download your copy the way many community projects do: they sign in to Steam with
+[JavaSteam](https://github.com/Longi94/JavaSteam), an open-source Java port of
+[SteamKit2](https://github.com/SteamRE/SteamKit), and download only what your account owns. Neither
+library is made by Valve, and the same way of downloading has been in wide use for over ten years:
+[DepotDownloader](https://github.com/SteamRE/DepotDownloader) (behind Operation Throwback's old
+Rainbow Six Siege builds and [BS Manager](https://github.com/Zagrios/bs-manager)'s Beat Saber
+versions), [ArchiSteamFarm](https://github.com/JustArchiNET/ArchiSteamFarm), and the Android Steam
+clients [GameNative](https://github.com/utkarshdalal/GameNative) and
+[Pluvia](https://github.com/oxters168/Pluvia). Valve has not approved these tools, but it does not
+usually act against accounts that use them to download games they own.
+
+Your password goes to Steam only and is not saved. Steam treats the patcher as a new device
+("K2C Port patcher (Android)" or "K2C Port patcher (PC)"): you may get an e-mail about it, and you
+can remove it in Steam's settings. If you would rather not sign in, download the game yourself
+with Steam's own console (base game only).
 
 ## Self-hosting
 
