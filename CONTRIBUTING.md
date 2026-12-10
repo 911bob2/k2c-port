@@ -128,8 +128,7 @@ For everything a player reads (the apps, the game's panels, the site, the user g
 - No exclamation marks, no apologies, no "simply", "seamless", "powerful", "Let's", no marketing
   adjectives.
 - What is not tested is called "not tested yet", not implied to work. The README is the exception:
-  its "State of things" says what works and carries no "not tested yet" notes; those belong in the
-  developer documents.
+  it has no list of what works or what is tested; that belongs in the developer documents.
 - In the game's menu font: capitals, no apostrophes or quotes (`docs/port/multiplayer.md`, "Panel
   texts").
 

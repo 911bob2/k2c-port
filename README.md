@@ -63,30 +63,6 @@ joining** and reads out the code (6 letters and digits, like `K7M-P3Q`); the oth
 it into the field and presses **Connect**. A third player who joins a full game can watch.
 Android and browser players can play together when both have the same game version and patch.
 
-## State of things
-
-<!-- Sources: docs/patchers/*.md, docs/port/web-port.md,
-     docs/port/browser-bundle.md. "Emulator" is an x86_64 Android 16 emulator on a desktop PC. -->
-
-| Piece | State |
-|---|---|
-| Android game built by the phone patcher | works on a real arm64 phone and on the emulator (three memory profiles; installed from the app and played: five nights, save, restart) |
-| Steam sign-in | works with a real Steam account |
-| "Download it yourself" route | the file check works on a zipped copy |
-| Engine parts from Unity, fetched on the device | works: 50 MB, every file identical to an install |
-| PC patcher, Windows | builds the APK; that APK passed the play check on the emulator. Builds the browser file too (`--target web`, 31 min, 232 MB of downloads): it passed the bundle and Play-page tests and the web play check (start, ride, a night, save, reload) in Chrome; the packaged program made it in one go too |
-| PC patcher, Linux and macOS | not built |
-| Browser file from the patchers | PC patcher: built and proven (row above). Phone patcher: built inside the app on the emulator's 4 GB profile (13 min; "Both" 24 min, the APK installed and started); the file passed the bundle and Play-page tests and the web play check in Chrome |
-| Play page (browser file picked from disk) | works in Chrome on Windows |
-| Online co-op | works between test instances on one PC, Android emulator included (state hashes compared, 0 differences) |
-| Direct connection between players | works on one PC |
-| Public relay with open mode | passes its tests; runs at `k2c.911bob.dev` |
-| Patch updates (signed bundles, version check) | built and unit-tested; release 0.1.1 ships its patch as a signed bundle |
-| Save export and import | works: the Android app, the browser page and the PC tool read and write the same `.k2csave` files |
-
-What the phone patcher does is described step by step in
-[docs/patchers/phone-patcher-flow.md](docs/patchers/phone-patcher-flow.md).
-
 ## About Steam sign-in
 
 <!-- Sources: docs/patchers/phone-patcher-steam.md, "What users should be told";
