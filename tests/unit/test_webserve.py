@@ -72,6 +72,13 @@ class BasicTests(ServerCase):
         self.assertEqual(self.request("/sub/")[1], b"sub index")
         self.assertEqual(self.request("/missing.js")[0].status, 404)
 
+    def test_the_site_learns_there_are_no_accounts(self):
+        response, body = self.request("/api/v1/config")
+        self.assertEqual((response.status, body), (200, b'{"accounts":false}\n'))
+        self.assertEqual(response.getheader("Content-Type"), "application/json")
+        self.assertEqual(response.getheader("Cache-Control"), "no-store")
+        self.assertEqual(self.request("/api/v1/me")[0].status, 404)
+
     def test_mime_types(self):
         expected = {".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png",
                     ".svg": "image/svg+xml", ".ico": "image/x-icon", ".m4a": "audio/mp4", ".mp4": "video/mp4",

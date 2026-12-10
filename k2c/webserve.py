@@ -260,6 +260,18 @@ class _Handler(BaseHTTPRequestHandler):
     # ---- serving ---------------------------------------------------------------------------
 
     def _serve(self) -> None:
+        if urlsplit(self.path).path == "/api/v1/config":
+            # The site's pages ask a server whether it keeps accounts (docs/services/accounts.md);
+            # this one keeps none, and says so instead of answering 404.
+            body = b'{"accounts":false}\n'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+            return
         resolved = self._target()
         if isinstance(resolved, int):
             return self._plain(resolved)

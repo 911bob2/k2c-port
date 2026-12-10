@@ -22,10 +22,10 @@ export function choose(value) {
   }
 }
 
-// Where to go after signing in, when a page sent the visitor to sign in first (connect.html).
-// Kept in sessionStorage: the address never says where to go.
+// Where to go after signing in, when a page sent the visitor to sign in first (connect.html, the
+// Play page). Kept in sessionStorage: the address never says where to go.
 const RETURN_KEY = 'k2c.return';
-const RETURNS = ['connect.html', 'admin.html'];
+const RETURNS = ['connect.html', 'admin.html', 'play/'];
 
 export function returnAfterSignIn(page) {
   try { sessionStorage.setItem(RETURN_KEY, page); } catch { /* storage off */ }

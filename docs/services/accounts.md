@@ -85,8 +85,12 @@ folder but no origin or no web root.
 
 ## The Play page and cloud saves
 
-On the site's host the Play page uses the site's session: a player who chose cloud saves and is
-signed in sees **Cloud saves are on** and the Play page syncs with the cookie. `connect.html` says so
+On the site's host the Play page uses the site's session. Its **Cloud saves** section stands above
+the file picker, so the choice comes before the 1.7 GB file: a visitor who has not chosen yet is
+offered **Sign in**, **Create an account** (when registration is open) and **Play without an
+account**; signing in or registering on the account page comes back to the Play page. On a server
+without accounts the section is not shown. A player who chose cloud saves and is signed in sees
+**Cloud saves are on** and the Play page syncs with the cookie. `connect.html` says so
 and has nothing to allow. A player who chose "Play without an account" makes no request at all; a
 player who chose accounts but is signed out is offered **Sign in**.
 
@@ -174,7 +178,8 @@ Their scripts are `js/api.js` (shared), `js/first-visit.js`, `js/account-page.js
 The choice "Play without an account" is kept in this browser's own storage (`localStorage`
 `k2c.accounts`, the value `local`), never in a cookie, and nothing is sent. The pages ask
 `GET /api/v1/config` (no cookie, no identifier) to learn whether the server has accounts: the home
-page only on a visit before a choice was made, the account pages when they are opened. After
+page and the Play page only on a visit before a choice was made, the account pages when they are
+opened. `python -m k2c web serve`, which keeps no accounts, answers it with `{"accounts":false}`. After
 "Play without an account" the home page asks nothing.
 
 ## The API

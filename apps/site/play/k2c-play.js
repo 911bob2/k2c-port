@@ -446,6 +446,7 @@ $('play-cloud-stop').addEventListener('click', async () => {
   $('play-cloud-use').focus();
 });
 
+cloud.wire();
 cloud.find().then(() => cloud.link());
 
 if (!blocked) {
