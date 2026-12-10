@@ -1,0 +1,21 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  The mod's link layer (port/mod/K2C.Mod/Net/Links/*.cs) compiled on its own with the mod's own
+  settings: netstandard2.1, C# 9, warnings as errors, no implicit usings. If this builds, the
+  files compile inside the mod (whose project takes every .cs under its folder) as far as the
+  language and the class library go. Used by ../K2C.Links.Tests.csproj.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>K2C.Links</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\..\port\mod\K2C.Mod\Net\Links\*.cs" Link="Mod\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

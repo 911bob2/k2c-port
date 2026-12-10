@@ -1,0 +1,696 @@
+{
+  "about": "SPDX-License-Identifier: AGPL-3.0-or-later. The one list of third-party software in what players receive: the Android app (k2c/notices.py writes its NOTICES.txt from this list; rtc.notices() adds the native library's licence texts), the phone patcher (the group patcher: the libraries of its own code; k2c/notices.py --patcher writes its NOTICES-patcher.txt; its modules are the Maven coordinates its release build resolves, each pinned in apps/android-patcher/gradle/verification-metadata.xml), the server's image (services/relay/Dockerfile collects the Go modules' licence files) and the site (apps/site/licences.html shows this list; tests/unit/test_site_static.py compares the two). tests/unit/test_notices.py checks it against k2c/rtc.py, the modules the server links and k2c/sitefonts.py.",
+  "project": {
+    "name": "K2C Port",
+    "licence": "AGPL-3.0-or-later",
+    "source": "https://github.com/911bob2/k2c-port"
+  },
+  "groups": [
+    {"id": "app", "title": "The Android app"},
+    {"id": "patcher", "title": "The phone patcher"},
+    {"id": "server", "title": "The server"},
+    {"id": "fonts", "title": "Fonts"}
+  ],
+  "licences": {
+    "MPL-2.0": {
+      "name": "Mozilla Public License 2.0",
+      "requires": "In binary form: tell recipients that the files are under the MPL and where their source is; give the licence text."
+    },
+    "BSD-3-Clause": {
+      "name": "BSD 3-Clause License",
+      "requires": "In binary form: reproduce the copyright notices, the conditions and the disclaimer."
+    },
+    "MIT": {
+      "name": "MIT License",
+      "requires": "With every copy: the copyright notice and the permission notice."
+    },
+    "ISC": {
+      "name": "ISC License",
+      "requires": "With every copy: the copyright notice and the permission notice."
+    },
+    "Apache-2.0": {
+      "name": "Apache License 2.0",
+      "requires": "Give recipients the licence text, the attributions of a NOTICE file if the project has one, and say which files were changed."
+    },
+    "Apache-2.0 WITH LLVM-exception": {
+      "name": "Apache License 2.0 with LLVM exception",
+      "requires": "Nothing for code compiled into a binary: the exception waives the notice."
+    },
+    "BSD-2-Clause": {
+      "name": "BSD 2-Clause License",
+      "requires": "In binary form: reproduce the copyright notice, the conditions and the disclaimer."
+    },
+    "0BSD": {
+      "name": "BSD Zero Clause License",
+      "requires": "Nothing: use, copy and distribute without conditions."
+    },
+    "OFL-1.1": {
+      "name": "SIL Open Font License 1.1",
+      "requires": "Distribute each font with its copyright notice and the licence; do not sell the font on its own; a changed font may not use the reserved names."
+    }
+  },
+  "components": [
+    {
+      "name": "libdatachannel",
+      "group": "app",
+      "part": "lib/<abi>/libk2c_rtc.so",
+      "version": "0.25.0",
+      "commit": "af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc",
+      "licence": "MPL-2.0",
+      "by": "Paul-Louis Ageneau and contributors",
+      "home": "https://github.com/paullouisageneau/libdatachannel",
+      "rtc": "libdatachannel"
+    },
+    {
+      "name": "libjuice",
+      "group": "app",
+      "part": "lib/<abi>/libk2c_rtc.so",
+      "version": "submodule of libdatachannel 0.25.0",
+      "commit": "9924b454794e00237192c799b7d07d9c7b00af2e",
+      "licence": "MPL-2.0",
+      "by": "Paul-Louis Ageneau and contributors",
+      "home": "https://github.com/paullouisageneau/libjuice",
+      "rtc": "libjuice",
+      "includes": "picohash (hash functions) by Kazuho Oku, placed in the public domain"
+    },
+    {
+      "name": "usrsctp",
+      "group": "app",
+      "part": "lib/<abi>/libk2c_rtc.so",
+      "version": "libdatachannel's fork, submodule of libdatachannel 0.25.0",
+      "commit": "6a768c4618ca2442cfda21064075f84ff94c1863",
+      "licence": "BSD-3-Clause",
+      "by": "Randall Stewart, Michael Tuexen and others",
+      "home": "https://github.com/paullouisageneau/usrsctp",
+      "rtc": "usrsctp",
+      "includes": "one file under the BSD 2-Clause License; CRC32 tables by Intel under the BSD License; code under the DOC software licence (Washington University, UC Irvine, Vanderbilt University), which needs no notice in binary form"
+    },
+    {
+      "name": "plog",
+      "group": "app",
+      "part": "lib/<abi>/libk2c_rtc.so",
+      "version": "submodule of libdatachannel 0.25.0",
+      "commit": "94899e0b926ac1b0f4750bfbd495167b4a6ae9ef",
+      "licence": "MIT",
+      "by": "Sergey Podobry",
+      "home": "https://github.com/SergiusTheBest/plog",
+      "rtc": "plog"
+    },
+    {
+      "name": "Mbed TLS",
+      "group": "app",
+      "part": "lib/<abi>/libk2c_rtc.so",
+      "version": "3.6.8",
+      "licence": "Apache-2.0",
+      "by": "The Mbed TLS Contributors",
+      "home": "https://github.com/Mbed-TLS/mbedtls",
+      "rtc": "mbedtls",
+      "note": "Mbed TLS is offered under Apache-2.0 OR GPL-2.0-or-later; the port takes it under Apache-2.0. It has no NOTICE file, and the port changes none of its files (its configuration is added from port/native/rtc/config)."
+    },
+    {
+      "name": "LLVM libc++ and libc++abi",
+      "group": "app",
+      "part": "lib/<abi>/libk2c_rtc.so",
+      "version": "Android NDK 27.2.12479018",
+      "licence": "Apache-2.0 WITH LLVM-exception",
+      "by": "The LLVM Project contributors",
+      "home": "https://llvm.org/LICENSE.txt",
+      "ndk": "27.2.12479018"
+    },
+    {
+      "name": "Go standard library and runtime",
+      "group": "server",
+      "version": "Go 1.26",
+      "licence": "BSD-3-Clause",
+      "by": "The Go Authors",
+      "home": "https://go.dev",
+      "module": "std"
+    },
+    {
+      "name": "github.com/coder/websocket",
+      "group": "server",
+      "version": "v1.8.15",
+      "licence": "ISC",
+      "by": "Coder",
+      "home": "https://github.com/coder/websocket",
+      "module": "github.com/coder/websocket"
+    },
+    {
+      "name": "golang.org/x/crypto",
+      "group": "server",
+      "version": "v0.60.0",
+      "licence": "BSD-3-Clause",
+      "by": "The Go Authors",
+      "home": "https://cs.opensource.google/go/x/crypto",
+      "module": "golang.org/x/crypto"
+    },
+    {
+      "name": "golang.org/x/sys",
+      "group": "server",
+      "version": "v0.50.0",
+      "licence": "BSD-3-Clause",
+      "by": "The Go Authors",
+      "home": "https://cs.opensource.google/go/x/sys",
+      "module": "golang.org/x/sys"
+    },
+    {
+      "name": "modernc.org/sqlite",
+      "group": "server",
+      "version": "v1.64.0",
+      "licence": "BSD-3-Clause",
+      "by": "The Sqlite Authors",
+      "home": "https://gitlab.com/cznic/sqlite",
+      "module": "modernc.org/sqlite",
+      "includes": "SQLite 3.54.1, translated to Go; SQLite is in the public domain"
+    },
+    {
+      "name": "modernc.org/libc",
+      "group": "server",
+      "version": "v1.80.1",
+      "licence": "BSD-3-Clause",
+      "by": "The Libc Authors",
+      "home": "https://gitlab.com/cznic/libc",
+      "module": "modernc.org/libc",
+      "includes": "code of musl libc (MIT), go-netdb (MIT), Nixpkgs (MIT) and Go (BSD-3-Clause), whose notices are in its LICENSE-3RD-PARTY.md"
+    },
+    {
+      "name": "modernc.org/mathutil",
+      "group": "server",
+      "version": "v1.7.1",
+      "licence": "BSD-3-Clause",
+      "by": "The mathutil Authors",
+      "home": "https://gitlab.com/cznic/mathutil",
+      "module": "modernc.org/mathutil"
+    },
+    {
+      "name": "modernc.org/memory",
+      "group": "server",
+      "version": "v1.12.1",
+      "licence": "BSD-3-Clause",
+      "by": "The Memory Authors",
+      "home": "https://gitlab.com/cznic/memory",
+      "module": "modernc.org/memory",
+      "includes": "code of mmap-go (BSD-3-Clause, Evan Shaw) and Go (BSD-3-Clause)"
+    },
+    {
+      "name": "github.com/dustin/go-humanize",
+      "group": "server",
+      "version": "v1.1.0",
+      "licence": "MIT",
+      "by": "Dustin Sallings",
+      "home": "https://github.com/dustin/go-humanize",
+      "module": "github.com/dustin/go-humanize"
+    },
+    {
+      "name": "github.com/google/uuid",
+      "group": "server",
+      "version": "v1.6.0",
+      "licence": "BSD-3-Clause",
+      "by": "Google Inc.",
+      "home": "https://github.com/google/uuid",
+      "module": "github.com/google/uuid"
+    },
+    {
+      "name": "github.com/remyoudompheng/bigfft",
+      "group": "server",
+      "version": "v0.0.0-20230129092748-24d4a6f8daec",
+      "licence": "BSD-3-Clause",
+      "by": "The Go Authors",
+      "home": "https://github.com/remyoudompheng/bigfft",
+      "module": "github.com/remyoudompheng/bigfft"
+    },
+    {
+      "name": "Jacquard 24",
+      "group": "fonts",
+      "version": "1.002",
+      "licence": "OFL-1.1",
+      "by": "The Soft Type Project Authors",
+      "home": "https://github.com/scfried/soft-type-jacquard",
+      "fonts": ["Jacquard24-Regular.ttf"],
+      "text": "/fonts/Jacquard24-OFL.txt"
+    },
+    {
+      "name": "EB Garamond",
+      "group": "fonts",
+      "version": "1.003",
+      "licence": "OFL-1.1",
+      "by": "The EB Garamond Project Authors",
+      "home": "https://github.com/octaviopardo/EBGaramond12",
+      "fonts": ["EBGaramond-Variable.ttf", "EBGaramond-Italic-Variable.ttf"],
+      "text": "/fonts/EBGaramond-OFL.txt"
+    },
+    {
+      "name": "Silkscreen",
+      "group": "fonts",
+      "version": "1.001",
+      "licence": "OFL-1.1",
+      "by": "The Silkscreen Project Authors",
+      "home": "https://github.com/googlefonts/silkscreen",
+      "fonts": ["Silkscreen-Regular.ttf", "Silkscreen-Bold.ttf"],
+      "text": "/fonts/Silkscreen-OFL.txt"
+    },
+    {
+      "name": "AndroidX Activity",
+      "group": "patcher",
+      "version": "1.13.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/activity",
+      "modules": ["androidx.activity:activity-compose:1.13.0", "androidx.activity:activity-ktx:1.13.0", "androidx.activity:activity:1.13.0"]
+    },
+    {
+      "name": "AndroidX Annotation",
+      "group": "patcher",
+      "version": "1.4.1 (annotation-experimental); 1.9.1 (annotation, annotation-jvm)",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/annotation",
+      "modules": ["androidx.annotation:annotation-experimental:1.4.1", "androidx.annotation:annotation-jvm:1.9.1", "androidx.annotation:annotation:1.9.1"]
+    },
+    {
+      "name": "AndroidX Arch Core",
+      "group": "patcher",
+      "version": "2.2.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/arch-core",
+      "modules": ["androidx.arch.core:core-common:2.2.0", "androidx.arch.core:core-runtime:2.2.0"]
+    },
+    {
+      "name": "AndroidX Autofill",
+      "group": "patcher",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx",
+      "modules": ["androidx.autofill:autofill:1.0.0"]
+    },
+    {
+      "name": "AndroidX Collection",
+      "group": "patcher",
+      "version": "1.5.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/collection",
+      "modules": ["androidx.collection:collection-jvm:1.5.0", "androidx.collection:collection-ktx:1.5.0", "androidx.collection:collection:1.5.0"]
+    },
+    {
+      "name": "AndroidX Concurrent",
+      "group": "patcher",
+      "version": "1.1.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/topic/libraries/architecture/index.html",
+      "modules": ["androidx.concurrent:concurrent-futures:1.1.0"]
+    },
+    {
+      "name": "AndroidX Core",
+      "group": "patcher",
+      "version": "1.0.0 (core-viewtree); 1.18.0 (core, core-ktx)",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/core",
+      "modules": ["androidx.core:core-ktx:1.18.0", "androidx.core:core-viewtree:1.0.0", "androidx.core:core:1.18.0"]
+    },
+    {
+      "name": "AndroidX Custom View",
+      "group": "patcher",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/customview",
+      "modules": ["androidx.customview:customview-poolingcontainer:1.0.0"]
+    },
+    {
+      "name": "AndroidX DocumentFile",
+      "group": "patcher",
+      "version": "1.1.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/documentfile",
+      "modules": ["androidx.documentfile:documentfile:1.1.0"]
+    },
+    {
+      "name": "AndroidX DynamicAnimation",
+      "group": "patcher",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/tools/extras/support-library.html",
+      "modules": ["androidx.dynamicanimation:dynamicanimation:1.0.0"]
+    },
+    {
+      "name": "AndroidX Emoji2",
+      "group": "patcher",
+      "version": "1.4.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/emoji2",
+      "modules": ["androidx.emoji2:emoji2:1.4.0"]
+    },
+    {
+      "name": "AndroidX Graphics Path",
+      "group": "patcher",
+      "version": "1.0.1",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/graphics",
+      "modules": ["androidx.graphics:graphics-path:1.0.1"]
+    },
+    {
+      "name": "AndroidX Interpolator",
+      "group": "patcher",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/tools/extras/support-library.html",
+      "modules": ["androidx.interpolator:interpolator:1.0.0"]
+    },
+    {
+      "name": "AndroidX Legacy Support Core Utils",
+      "group": "patcher",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/tools/extras/support-library.html",
+      "modules": ["androidx.legacy:legacy-support-core-utils:1.0.0"]
+    },
+    {
+      "name": "AndroidX Lifecycle",
+      "group": "patcher",
+      "version": "2.10.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/lifecycle",
+      "modules": ["androidx.lifecycle:lifecycle-common-java8:2.10.0", "androidx.lifecycle:lifecycle-common-jvm:2.10.0", "androidx.lifecycle:lifecycle-common:2.10.0", "androidx.lifecycle:lifecycle-livedata-core-ktx:2.10.0", "androidx.lifecycle:lifecycle-livedata-core:2.10.0", "androidx.lifecycle:lifecycle-livedata:2.10.0", "androidx.lifecycle:lifecycle-process:2.10.0", "androidx.lifecycle:lifecycle-runtime-android:2.10.0", "androidx.lifecycle:lifecycle-runtime-compose-android:2.10.0", "androidx.lifecycle:lifecycle-runtime-compose:2.10.0", "androidx.lifecycle:lifecycle-runtime-ktx-android:2.10.0", "androidx.lifecycle:lifecycle-runtime-ktx:2.10.0", "androidx.lifecycle:lifecycle-runtime:2.10.0", "androidx.lifecycle:lifecycle-viewmodel-android:2.10.0", "androidx.lifecycle:lifecycle-viewmodel-ktx:2.10.0", "androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.10.0", "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.10.0", "androidx.lifecycle:lifecycle-viewmodel:2.10.0"]
+    },
+    {
+      "name": "AndroidX Loader",
+      "group": "patcher",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/tools/extras/support-library.html",
+      "modules": ["androidx.loader:loader:1.0.0"]
+    },
+    {
+      "name": "AndroidX LocalBroadcastManager",
+      "group": "patcher",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/tools/extras/support-library.html",
+      "modules": ["androidx.localbroadcastmanager:localbroadcastmanager:1.0.0"]
+    },
+    {
+      "name": "AndroidX NavigationEvent",
+      "group": "patcher",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/navigationevent",
+      "modules": ["androidx.navigationevent:navigationevent-android:1.0.0", "androidx.navigationevent:navigationevent-compose-android:1.0.0", "androidx.navigationevent:navigationevent-compose:1.0.0", "androidx.navigationevent:navigationevent:1.0.0"]
+    },
+    {
+      "name": "AndroidX Print",
+      "group": "patcher",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/tools/extras/support-library.html",
+      "modules": ["androidx.print:print:1.0.0"]
+    },
+    {
+      "name": "AndroidX ProfileInstaller",
+      "group": "patcher",
+      "version": "1.4.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/profileinstaller",
+      "modules": ["androidx.profileinstaller:profileinstaller:1.4.0"]
+    },
+    {
+      "name": "AndroidX SavedState",
+      "group": "patcher",
+      "version": "1.4.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/savedstate",
+      "modules": ["androidx.savedstate:savedstate-android:1.4.0", "androidx.savedstate:savedstate-compose-android:1.4.0", "androidx.savedstate:savedstate-compose:1.4.0", "androidx.savedstate:savedstate-ktx:1.4.0", "androidx.savedstate:savedstate:1.4.0"]
+    },
+    {
+      "name": "AndroidX Startup",
+      "group": "patcher",
+      "version": "1.1.1",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/startup",
+      "modules": ["androidx.startup:startup-runtime:1.1.1"]
+    },
+    {
+      "name": "AndroidX Tracing",
+      "group": "patcher",
+      "version": "1.2.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/tracing",
+      "modules": ["androidx.tracing:tracing:1.2.0"]
+    },
+    {
+      "name": "AndroidX Transition",
+      "group": "patcher",
+      "version": "1.6.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/transition",
+      "modules": ["androidx.transition:transition:1.6.0"]
+    },
+    {
+      "name": "AndroidX VersionedParcelable",
+      "group": "patcher",
+      "version": "1.1.1",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/tools/extras/support-library.html",
+      "modules": ["androidx.versionedparcelable:versionedparcelable:1.1.1"]
+    },
+    {
+      "name": "AndroidX Window",
+      "group": "patcher",
+      "version": "1.5.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/window",
+      "modules": ["androidx.window:window-core-android:1.5.0", "androidx.window:window-core:1.5.0", "androidx.window:window:1.5.0"]
+    },
+    {
+      "name": "Jetpack Compose Animation",
+      "group": "patcher",
+      "version": "1.11.2",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/compose-animation",
+      "modules": ["androidx.compose.animation:animation-android:1.11.2", "androidx.compose.animation:animation-core-android:1.11.2", "androidx.compose.animation:animation-core:1.11.2", "androidx.compose.animation:animation:1.11.2"]
+    },
+    {
+      "name": "Jetpack Compose Foundation",
+      "group": "patcher",
+      "version": "1.11.2",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/compose-foundation",
+      "modules": ["androidx.compose.foundation:foundation-android:1.11.2", "androidx.compose.foundation:foundation-layout-android:1.11.2", "androidx.compose.foundation:foundation-layout:1.11.2", "androidx.compose.foundation:foundation:1.11.2"]
+    },
+    {
+      "name": "Jetpack Compose Material 3",
+      "group": "patcher",
+      "version": "1.4.0",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/compose-material3",
+      "modules": ["androidx.compose.material3:material3-android:1.4.0", "androidx.compose.material3:material3:1.4.0"]
+    },
+    {
+      "name": "Jetpack Compose Material Ripple",
+      "group": "patcher",
+      "version": "1.8.1",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/compose-material",
+      "modules": ["androidx.compose.material:material-ripple-android:1.8.1", "androidx.compose.material:material-ripple:1.8.1"]
+    },
+    {
+      "name": "Jetpack Compose Runtime",
+      "group": "patcher",
+      "version": "1.11.2",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/compose-runtime",
+      "modules": ["androidx.compose.runtime:runtime-android:1.11.2", "androidx.compose.runtime:runtime-annotation-android:1.11.2", "androidx.compose.runtime:runtime-annotation:1.11.2", "androidx.compose.runtime:runtime-retain-android:1.11.2", "androidx.compose.runtime:runtime-retain:1.11.2", "androidx.compose.runtime:runtime-saveable-android:1.11.2", "androidx.compose.runtime:runtime-saveable:1.11.2", "androidx.compose.runtime:runtime:1.11.2"]
+    },
+    {
+      "name": "Jetpack Compose UI",
+      "group": "patcher",
+      "version": "1.11.2",
+      "licence": "Apache-2.0",
+      "by": "The Android Open Source Project",
+      "home": "https://developer.android.com/jetpack/androidx/releases/compose-ui",
+      "modules": ["androidx.compose.ui:ui-android:1.11.2", "androidx.compose.ui:ui-geometry-android:1.11.2", "androidx.compose.ui:ui-geometry:1.11.2", "androidx.compose.ui:ui-graphics-android:1.11.2", "androidx.compose.ui:ui-graphics:1.11.2", "androidx.compose.ui:ui-text-android:1.11.2", "androidx.compose.ui:ui-text:1.11.2", "androidx.compose.ui:ui-unit-android:1.11.2", "androidx.compose.ui:ui-unit:1.11.2", "androidx.compose.ui:ui-util-android:1.11.2", "androidx.compose.ui:ui-util:1.11.2", "androidx.compose.ui:ui:1.11.2"]
+    },
+    {
+      "name": "Apache Commons Lang",
+      "group": "patcher",
+      "version": "3.20.0",
+      "licence": "Apache-2.0",
+      "by": "The Apache Software Foundation",
+      "home": "https://commons.apache.org/proper/commons-lang/",
+      "modules": ["org.apache.commons:commons-lang3:3.20.0"]
+    },
+    {
+      "name": "Bouncy Castle Provider",
+      "group": "patcher",
+      "version": "1.83",
+      "licence": "MIT",
+      "by": "The Legion of the Bouncy Castle Inc.",
+      "home": "https://www.bouncycastle.org/download/bouncy-castle-java/",
+      "modules": ["org.bouncycastle:bcprov-jdk18on:1.83"],
+      "note": "Under the Bouncy Castle Licence, an MIT licence."
+    },
+    {
+      "name": "Guava ListenableFuture",
+      "group": "patcher",
+      "version": "1.0",
+      "licence": "Apache-2.0",
+      "by": "Google (Kevin Bourrillion)",
+      "home": "https://github.com/google/guava",
+      "modules": ["com.google.guava:listenablefuture:1.0"]
+    },
+    {
+      "name": "JavaSteam",
+      "group": "patcher",
+      "version": "1.8.0",
+      "licence": "MIT",
+      "by": "Long Tran and contributors",
+      "home": "https://github.com/Longi94/JavaSteam",
+      "modules": ["in.dragonbra:javasteam:1.8.0"]
+    },
+    {
+      "name": "JetBrains Java Annotations",
+      "group": "patcher",
+      "version": "23.0.0",
+      "licence": "Apache-2.0",
+      "by": "JetBrains",
+      "home": "https://github.com/JetBrains/java-annotations",
+      "modules": ["org.jetbrains:annotations:23.0.0"]
+    },
+    {
+      "name": "JSpecify",
+      "group": "patcher",
+      "version": "1.0.0",
+      "licence": "Apache-2.0",
+      "by": "the JSpecify group",
+      "home": "https://jspecify.org/",
+      "modules": ["org.jspecify:jspecify:1.0.0"]
+    },
+    {
+      "name": "Kotlin standard library",
+      "group": "patcher",
+      "version": "2.2.21",
+      "licence": "Apache-2.0",
+      "by": "JetBrains (the Kotlin team)",
+      "home": "https://kotlinlang.org/",
+      "modules": ["org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.21", "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.21", "org.jetbrains.kotlin:kotlin-stdlib:2.2.21"]
+    },
+    {
+      "name": "kotlinx-io",
+      "group": "patcher",
+      "version": "0.8.0",
+      "licence": "Apache-2.0",
+      "by": "JetBrains",
+      "home": "https://github.com/Kotlin/kotlinx-io",
+      "modules": ["org.jetbrains.kotlinx:kotlinx-io-bytestring-jvm:0.8.0", "org.jetbrains.kotlinx:kotlinx-io-core-jvm:0.8.0"]
+    },
+    {
+      "name": "kotlinx.coroutines",
+      "group": "patcher",
+      "version": "1.11.0",
+      "licence": "Apache-2.0",
+      "by": "JetBrains",
+      "home": "https://github.com/Kotlin/kotlinx.coroutines",
+      "modules": ["org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0", "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0", "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0", "org.jetbrains.kotlinx:kotlinx-coroutines-slf4j:1.11.0"]
+    },
+    {
+      "name": "kotlinx.serialization",
+      "group": "patcher",
+      "version": "1.9.0",
+      "licence": "Apache-2.0",
+      "by": "JetBrains",
+      "home": "https://github.com/Kotlin/kotlinx.serialization",
+      "modules": ["org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.9.0", "org.jetbrains.kotlinx:kotlinx-serialization-core:1.9.0"]
+    },
+    {
+      "name": "Ktor client",
+      "group": "patcher",
+      "version": "3.3.3",
+      "licence": "Apache-2.0",
+      "by": "JetBrains",
+      "home": "https://github.com/ktorio/ktor",
+      "modules": ["io.ktor:ktor-client-cio-jvm:3.3.3", "io.ktor:ktor-client-core-jvm:3.3.3", "io.ktor:ktor-client-websockets-jvm:3.3.3", "io.ktor:ktor-events-jvm:3.3.3", "io.ktor:ktor-http-cio-jvm:3.3.3", "io.ktor:ktor-http-jvm:3.3.3", "io.ktor:ktor-io-jvm:3.3.3", "io.ktor:ktor-network-jvm:3.3.3", "io.ktor:ktor-network-tls-jvm:3.3.3", "io.ktor:ktor-serialization-jvm:3.3.3", "io.ktor:ktor-sse-jvm:3.3.3", "io.ktor:ktor-utils-jvm:3.3.3", "io.ktor:ktor-websocket-serialization-jvm:3.3.3", "io.ktor:ktor-websockets-jvm:3.3.3"]
+    },
+    {
+      "name": "OkHttp",
+      "group": "patcher",
+      "version": "5.3.2",
+      "licence": "Apache-2.0",
+      "by": "Square, Inc.",
+      "home": "https://square.github.io/okhttp/",
+      "modules": ["com.squareup.okhttp3:okhttp-coroutines:5.3.2", "com.squareup.okhttp3:okhttp-jvm:5.3.2"]
+    },
+    {
+      "name": "Okio",
+      "group": "patcher",
+      "version": "3.16.4",
+      "licence": "Apache-2.0",
+      "by": "Square, Inc.",
+      "home": "https://github.com/square/okio/",
+      "modules": ["com.squareup.okio:okio-jvm:3.16.4"]
+    },
+    {
+      "name": "Protocol Buffers for Java",
+      "group": "patcher",
+      "version": "4.31.1",
+      "licence": "BSD-3-Clause",
+      "by": "Google",
+      "home": "https://developers.google.com/protocol-buffers/",
+      "modules": ["com.google.protobuf:protobuf-java:4.31.1"]
+    },
+    {
+      "name": "SLF4J API",
+      "group": "patcher",
+      "version": "2.0.17",
+      "licence": "MIT",
+      "by": "QOS.ch",
+      "home": "https://www.slf4j.org",
+      "modules": ["org.slf4j:slf4j-api:2.0.17"]
+    },
+    {
+      "name": "XZ for Java",
+      "group": "patcher",
+      "version": "1.11",
+      "licence": "0BSD",
+      "by": "Lasse Collin",
+      "home": "https://tukaani.org/xz/java.html",
+      "modules": ["org.tukaani:xz:1.11"]
+    },
+    {
+      "name": "zstd-jni",
+      "group": "patcher",
+      "version": "1.5.7-6",
+      "licence": "BSD-2-Clause",
+      "by": "Luben Karavelov",
+      "home": "https://github.com/luben/zstd-jni",
+      "modules": ["com.github.luben:zstd-jni:1.5.7-6"],
+      "part": "lib/<abi>/libzstd-jni-1.5.7-6.so"
+    }
+  ]
+}

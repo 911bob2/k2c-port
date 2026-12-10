@@ -1,0 +1,19 @@
+{
+  // Patch plan for the synthetic fixture used by tests/integration/test_patcher.py.
+  "mod_assembly": "FixtureMod.dll",
+  "patches": [
+    { "op": "prefix", "assembly": "FixtureGame.dll", "type": "Fixture.Service", "method": "Start", "hook": "Fixture.Mod.Hooks::Start" },
+    { "op": "prefix", "assembly": "FixtureGame.dll", "type": "Fixture.Service", "method": "Compute", "hook": "Fixture.Mod.Hooks::Compute" },
+    { "op": "replace", "assembly": "FixtureGame.dll", "type": "Fixture.Service", "method": "Name", "hook": "Fixture.Mod.Hooks::Name" },
+    { "op": "prefix", "assembly": "FixtureGame.dll", "type": "Fixture.Service", "method": "Describe",
+      "params": ["System.String", "System.Int32"], "hook": "Fixture.Mod.Hooks::DescribeCount" },
+    { "op": "redirect_call", "assembly": "*", "target": "Fixture.Paths::Root", "hook": "Fixture.Mod.Hooks::Root" },
+    { "op": "redirect_call", "assembly": "*", "target": "Fixture.Paths::Label", "params": ["System.String", "System.Int32"],
+      "hook": "Fixture.Mod.Hooks::LabelCount" },
+    { "op": "redirect_call", "assembly": "FixtureGame.dll", "target": "Fixture.Paths::Mark", "within": "Fixture.Writer",
+      "hook": "Fixture.Mod.Hooks::MarkWithin" },
+    { "op": "field_not_serialized", "assembly": "FixtureGame.dll", "type": "Fixture.Service", "field": "persisted" },
+    { "op": "prefix", "assembly": "FixtureGame.dll", "type": "Fixture.Service", "method": "DoesNotExist",
+      "hook": "Fixture.Mod.Hooks::Start", "optional": true }
+  ]
+}

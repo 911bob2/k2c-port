@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/*
+ * The play page's own rules, on top of the site's tokens and components. Only states of this
+ * page: a file dragged over it, and the game running in the frame (#play-stage, a .stage), when
+ * the rest of the page steps aside. Colours are tokens.
+ */
+
+#play-root section { margin-bottom: var(--space-8); }
+#play-root h2:first-child { margin-top: 0; }
+#play-reading { margin-bottom: var(--space-6); }
+#play-reading .progress { margin-bottom: var(--space-3); }
+#play-fill { width: 0; }
+#play-root .facts { margin: 0; }
+
+/* A file held over the page: the drop target is the whole page; the content says so. */
+body[data-dragging] .column { outline: 3px dashed var(--coin); outline-offset: var(--space-4); }
+
+/* The game: the frame fills the screen, the page's own content is out of the way (and out of
+   the keyboard's path). */
+#play-stage iframe { display: block; width: 100%; height: 100%; border: 0; }
+body[data-playing] { overflow: hidden; }
+body[data-playing] > :not(#play-stage) { display: none; }
+
+/* Cloud-save notices over the running game (k2c-play-cloud.js), one at a time. */
+#play-cloud-notices {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: min(var(--measure), calc(100vw - 8rem));
+}
+#play-cloud-notices:empty { display: none; }
+#play-cloud-notices .notice { display: flex; align-items: center; gap: var(--space-4); margin: 0; }
+#play-cloud-notices .notice > span { flex: 1; }

@@ -1,0 +1,76 @@
+# Nothing copyrighted by the game's owners may ever be committed.
+# Users supply their own copy; the pipeline works on it locally.
+# The pre-commit guard (python -m k2c guard) enforces this as well.
+
+# Local-only work folders: game files, analysis output, third-party tools, build output
+/game/
+/analysis/
+/tools/
+/work/
+/dist/
+/out/
+/private/
+
+# Game and build artifacts, wherever they turn up
+*.apk
+*.apks
+*.aab
+*.xapk
+*.obb
+*.so
+*.dll
+*.dylib
+*.exe
+*.pdb
+*.dat
+*.assets
+*.resS
+*.resource
+*.bundle
+*.dex
+*.jar
+*.aar
+
+# Signing keys and local configuration
+*.keystore
+*.jks
+*.p12
+*.pem
+.env
+.env.*
+local.properties
+k2c.local.toml
+
+# Build output of our own code
+bin/
+obj/
+build/
+node_modules/
+target/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Editor / OS noise
+.vs/
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+
+# Web player builds
+*.wasm
+*.unityweb
+*.data
+*.ogg
+# The browser file (python -m k2c webbundle): a whole browser build, game data included
+*.k2cweb
+
+# Local editor and tool settings
+/.claude/
+/.kilo/
+
+# The site's fonts are fetched (python -m k2c.sitefonts); only their licence texts are tracked
+/apps/site/fonts/*.ttf
+

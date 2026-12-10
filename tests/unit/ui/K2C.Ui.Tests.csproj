@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  Stand-alone tests of the mod's pure interface rules: word wrapping, name cutting, address
+  shortening (Ui/TextFit.cs), the HUD numbers' placement, scale cap and '%' pattern
+  (Hud/HudLayout.cs), and that the panel's account sentences and the console's help use only
+  letters the game's menu font has. The sources are the mod's own files, compiled here without
+  Unity or the game. Run through tests/unit/test_ui_rules.py.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>K2C.Ui.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Ui\TextFit.cs" Link="Mod\TextFit.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Ui\PageLayout.cs" Link="Mod\PageLayout.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Hud\HudLayout.cs" Link="Mod\HudLayout.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\RelayProtocol.cs" Link="Mod\RelayProtocol.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\VersionRules.cs" Link="Mod\VersionRules.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Cheats\CheatCommand.cs" Link="Mod\CheatCommand.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Every component of the site, in every state, with the words the site would use.
+     Rules: docs/services/design-system.md. Open this file in a browser; it needs no server.
+     Switch the system between light and dark to see both themes. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<title>Design preview</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="public.css">
+<script src="preview.js" defer></script>
+</head>
+<body class="place">
+<a class="skip plank" href="#main">Skip to the text</a>
+
+<div class="sky">
+  <nav aria-label="Site">
+    <ul class="menu">
+      <li><a class="plank plank--wide" href="#main">Home</a></li>
+      <li><a class="plank plank--wide" href="#download" aria-current="page">Patcher</a></li>
+      <li><a class="plank plank--wide" href="#steps">Play</a></li>
+      <li><a class="plank plank--wide" href="#command">Self-host</a></li>
+      <li><a class="plank plank--wide" href="#ledger">Licences</a></li>
+    </ul>
+  </nav>
+
+  <main id="main" class="column" tabindex="-1">
+    <h1 class="title">Get the patcher</h1>
+    <p class="lead">A lead paragraph: what the page is for, in one to three sentences.</p>
+
+    <section class="download" id="download" aria-labelledby="download-title">
+      <h2 id="download-title">Android patcher</h2>
+      <p>An app for your phone. Needs Android 9 or newer and about 14 GB of free storage (15 GB to make both).</p>
+      <div class="parchment">
+        <dl class="facts">
+          <dt>File</dt><dd>k2c-patcher-1.0.0.apk</dd>
+          <dt>Version</dt><dd>1.0.0</dd>
+          <dt>Size</dt><dd>104.9 MB (104,857,600 bytes)</dd>
+          <dt>SHA-256</dt><dd class="hash">9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</dd>
+        </dl>
+        <p>Facts on parchment, then a line about them.</p>
+      </div>
+      <div class="actions"><a class="plank plank--coin" href="#download">Download the APK</a></div>
+    </section>
+
+    <section id="steps" aria-labelledby="steps-title">
+      <h2 id="steps-title">Steps</h2>
+      <ol class="steps">
+        <li><h3>What to build</h3><p>Pick the Android game, the browser file or both.</p></li>
+        <li><h3>The game</h3><p>Sign in to Steam, or download the Mac version yourself and pick the zip.</p></li>
+      </ol>
+      <h3>A plain list</h3>
+      <ul>
+        <li>Windows: <code>certutil -hashfile FILE SHA256</code></li>
+        <li>Linux: <code>sha256sum FILE</code></li>
+      </ul>
+    </section>
+
+    <section id="command" aria-labelledby="command-title">
+      <h2 id="command-title">Commands</h2>
+<pre class="command"><code>cd services/relay
+docker compose up -d --build</code></pre>
+    </section>
+
+    <section id="ledger" aria-labelledby="ledger-title">
+      <h2 id="ledger-title">Ledger</h2>
+      <div class="parchment">
+        <table class="ledger ledger--plain">
+          <thead><tr><th scope="col">Part</th><th scope="col">Version</th><th scope="col">By</th><th scope="col">Licence</th></tr></thead>
+          <tbody>
+            <tr><td>libdatachannel</td><td>0.25.0</td><td>Paul-Louis Ageneau and contributors</td><td>Mozilla Public License 2.0</td></tr>
+            <tr><td>Silkscreen</td><td>1.001</td><td>The Silkscreen Project Authors</td><td><a href="#ledger">SIL Open Font License 1.1</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="pieces" aria-labelledby="pieces-title">
+      <h2 id="pieces-title">Buttons</h2>
+      <div class="actions">
+        <button class="plank" type="button">Plank</button>
+        <button class="plank" type="button" disabled>Disabled</button>
+        <button class="plank plank--coin" type="button">Coin</button>
+        <button class="plank plank--banner" type="button" data-opens="remove">Banner</button>
+      </div>
+
+      <h2>Notices</h2>
+      <p class="notice">No patcher has been released yet. The figures below come from a sample file and are placeholders.</p>
+      <p class="notice notice--failed">release.json did not load, so the version, size and SHA-256 are not shown. Reload the page.</p>
+
+      <h2>Field</h2>
+      <div class="field">
+        <label for="server">Server</label>
+        <input id="server" type="text" value="k2c.911bob.dev" aria-invalid="true" aria-describedby="server-wrong">
+        <p class="wrong" id="server-wrong">No answer from this address.</p>
+      </div>
+      <div class="filters">
+        <div class="field">
+          <label for="preview-search">Search by name</label>
+          <input id="preview-search" type="search" value="ali">
+        </div>
+        <div class="field">
+          <label for="preview-role">Role</label>
+          <select id="preview-role">
+            <option value="">Every role</option>
+            <option value="external-user" selected>External user</option>
+          </select>
+        </div>
+      </div>
+
+      <h2>State</h2>
+      <p><span class="state">Up to date</span> <span class="state state--waiting">Patch 0.1.1 available</span> <span class="state state--differs">Failed</span></p>
+
+      <h2>Plaque</h2>
+      <span class="plaque">XII</span>
+
+      <h2>Progress</h2>
+      <div class="progress" role="progressbar" aria-label="Reading the file" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62"><i></i></div>
+
+      <h2>Text</h2>
+      <p>Text is set in EB Garamond at 18 px. <a href="#main">A link</a> on the sky.</p>
+      <p class="quiet">Quiet text is for what can be ignored.</p>
+    </section>
+  </main>
+</div>
+
+<div class="ground"></div>
+
+<footer class="water">
+  <p>K2C Port is a fan project, not made or endorsed by Raw Fury, Fury Studios or anyone else behind Kingdom Two Crowns. It ships no game files.</p>
+</footer>
+
+<dialog class="parchment" id="remove">
+  <h2>Delete the kept browser file?</h2>
+  <p>It is removed from this browser. Your saves stay.</p>
+  <form method="dialog" class="actions">
+    <button class="plank" value="cancel">Keep it</button>
+    <button class="plank plank--banner" value="delete">Delete</button>
+  </form>
+</dialog>
+
+</body>
+</html>

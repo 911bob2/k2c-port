@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <!-- Read by the player's accessibility support. -->
+    <string name="game_view_content_description">Game view</string>
+    <!-- Read by the player for freeform windows; empty means "no preference". -->
+    <string name="FreeformWindowSize_maximize"></string>
+    <string name="FreeformWindowSize_tablet"></string>
+    <string name="FreeformWindowSize_phone"></string>
+    <string name="FreeformWindowOrientation_landscape"></string>
+    <string name="FreeformWindowOrientation_portrait"></string>
+</resources>

@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#132229">
+<title>Kingdom</title>
+<link rel="icon" href="k2c-icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="k2c-page.css">
+</head>
+<body>
+<canvas id="k2c-canvas" tabindex="-1"></canvas>
+
+<div id="k2c-cover" class="place">
+  <main class="sky sky--alone">
+    <div class="k2c-box">
+      <h1 id="k2c-title" class="title title--large">Kingdom</h1>
+      <p id="k2c-status" role="status">Loading</p>
+      <div id="k2c-bar" class="progress" role="progressbar" aria-label="Download" aria-valuemin="0" aria-valuemax="100"><i id="k2c-fill"></i></div>
+      <div class="actions" id="k2c-play-row" hidden><button id="k2c-play" class="plank plank--coin" type="button">Play</button></div>
+      <div id="k2c-failure" hidden>
+        <p id="k2c-advice"></p>
+        <div class="actions" id="k2c-reload-row"><button id="k2c-reload" class="plank plank--coin" type="button">Reload</button></div>
+        <details id="k2c-details">
+          <summary>Details</summary>
+          <pre id="k2c-error" hidden></pre>
+        </details>
+      </div>
+    </div>
+  </main>
+  <div class="ground"></div>
+  <footer class="water">
+    <p>Unofficial port of Kingdom Two Crowns. Not affiliated with Raw Fury or Fury Studios.</p>
+  </footer>
+</div>
+
+<div id="k2c-turn" aria-live="polite">
+  <div class="k2c-turn-box">
+    <div class="k2c-turn-phone" aria-hidden="true"></div>
+    <p class="title">Turn your phone</p>
+    <div class="actions"><button id="k2c-turn-fullscreen" class="plank plank--coin" type="button">Full screen</button></div>
+  </div>
+</div>
+
+<button id="k2c-menu-button" class="plank" type="button" aria-label="Menu" aria-haspopup="dialog" hidden></button>
+<dialog id="k2c-menu" class="parchment" aria-label="Menu" hidden>
+  <div class="k2c-menu-list">
+    <button id="k2c-fullscreen" class="plank plank--wide" type="button">Full screen</button>
+    <button id="k2c-export" class="plank plank--wide" type="button">Save to a file</button>
+    <button id="k2c-import" class="plank plank--wide" type="button">Load from a file</button>
+    <input id="k2c-import-file" type="file" accept=".k2csave,application/zip" hidden>
+    <p id="k2c-menu-note" role="status"></p>
+    <button id="k2c-menu-close" class="plank plank--wide plank--coin" type="button">Back to the game</button>
+  </div>
+</dialog>
+<dialog id="k2c-confirm" class="parchment" aria-labelledby="k2c-confirm-title" aria-describedby="k2c-confirm-text" hidden>
+  <h2 id="k2c-confirm-title"></h2>
+  <p id="k2c-confirm-text"></p>
+  <div class="actions">
+    <button id="k2c-confirm-no" class="plank" type="button"></button>
+    <button id="k2c-confirm-yes" class="plank" type="button"></button>
+  </div>
+</dialog>
+
+<script src="k2c-host.js"></script>
+<script src="k2c-archive.js"></script>
+<script src="k2c-loader.js"></script>
+<script src="k2c-saves.js"></script>
+</body>
+</html>

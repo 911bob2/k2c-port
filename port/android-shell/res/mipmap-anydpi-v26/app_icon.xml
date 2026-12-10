@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The game's launcher icon (Android 8 and later): the chosen "Peeking Out" artwork, made by the
+     project's own scripts (design/icons/src), as background, foreground and themed-icon layers. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/app_icon_background" />
+    <foreground android:drawable="@mipmap/app_icon_foreground" />
+    <monochrome android:drawable="@mipmap/app_icon_monochrome" />
+</adaptive-icon>

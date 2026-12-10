@@ -1,0 +1,184 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Licences and credits. The four ledgers are written out here so the page works without
+     JavaScript; they must say what design/licences.json says (the one list of third-party
+     software, which the Android app's notices are written from too: k2c/notices.py).
+     tests/unit/test_site_static.py compares them and prints the rows to paste when they differ.
+     Content-Security-Policy: as on index.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<meta name="description" content="The licence of K2C Port, the third-party software in it, and credits.">
+<title>Licences - K2C Port</title>
+<link rel="stylesheet" href="design/tokens.css">
+<link rel="stylesheet" href="design/components.css">
+<link rel="stylesheet" href="design/public.css">
+</head>
+<body class="place">
+<a class="skip plank" href="#main">Skip to the text</a>
+
+<div class="sky">
+  <nav aria-label="Site">
+    <ul class="menu">
+      <li><a class="plank plank--wide" href="./">Home</a></li>
+      <li><a class="plank plank--wide" href="get.html">Patcher</a></li>
+      <li><a class="plank plank--wide" href="play/">Play</a></li>
+      <li><a class="plank plank--wide" href="account.html">Account</a></li>
+      <li><a class="plank plank--wide" href="self-host.html">Self-host</a></li>
+      <li><a class="plank plank--wide" href="faq.html">FAQ</a></li>
+      <li><a class="plank plank--wide" href="licences.html" aria-current="page">Licences</a></li>
+    </ul>
+  </nav>
+
+  <main id="main" class="column" tabindex="-1">
+    <h1 class="title">Licences</h1>
+
+    <section aria-labelledby="k2c">
+      <h2 id="k2c">K2C Port</h2>
+      <p>K2C Port, its patchers, its server and this website are free software under the GNU Affero General Public License, version 3 or any later version (AGPL-3.0-or-later). You may use, study, share and change them. If you share a changed version, or run one as a service for others, you must offer its source code under the same licence.</p>
+      <p>The source code is at <a href="https://github.com/911bob2/k2c-port">github.com/911bob2/k2c-port</a>.</p>
+      <p>Kingdom Two Crowns is not covered by this licence. Its code, pictures and sounds come from your own copy of the game and belong to their owners. The Unity engine parts the patcher downloads come from Unity under Unity's terms.</p>
+    </section>
+
+    <section aria-labelledby="app">
+      <h2 id="app">In the Android game</h2>
+      <div class="parchment">
+        <table class="ledger ledger--plain" data-group="app">
+          <thead>
+            <tr><th scope="col">Part</th><th scope="col">Version</th><th scope="col">By</th><th scope="col">Licence</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>libdatachannel</td><td>0.25.0, commit af4d275e6a61</td><td>Paul-Louis Ageneau and contributors</td><td>Mozilla Public License 2.0</td></tr>
+            <tr><td>libjuice</td><td>submodule of libdatachannel 0.25.0, commit 9924b454794e</td><td>Paul-Louis Ageneau and contributors</td><td>Mozilla Public License 2.0</td></tr>
+            <tr><td>usrsctp</td><td>libdatachannel&#x27;s fork, submodule of libdatachannel 0.25.0, commit 6a768c4618ca</td><td>Randall Stewart, Michael Tuexen and others</td><td>BSD 3-Clause License</td></tr>
+            <tr><td>plog</td><td>submodule of libdatachannel 0.25.0, commit 94899e0b926a</td><td>Sergey Podobry</td><td>MIT License</td></tr>
+            <tr><td>Mbed TLS</td><td>3.6.8</td><td>The Mbed TLS Contributors</td><td>Apache License 2.0</td></tr>
+            <tr><td>LLVM libc++ and libc++abi</td><td>Android NDK 27.2.12479018</td><td>The LLVM Project contributors</td><td>Apache License 2.0 with LLVM exception</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="patcher">
+      <h2 id="patcher">In the phone patcher</h2>
+      <div class="parchment">
+        <table class="ledger ledger--plain" data-group="patcher">
+          <thead>
+            <tr><th scope="col">Part</th><th scope="col">Version</th><th scope="col">By</th><th scope="col">Licence</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>AndroidX Activity</td><td>1.13.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Annotation</td><td>1.4.1 (annotation-experimental); 1.9.1 (annotation, annotation-jvm)</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Arch Core</td><td>2.2.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Autofill</td><td>1.0.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Collection</td><td>1.5.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Concurrent</td><td>1.1.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Core</td><td>1.0.0 (core-viewtree); 1.18.0 (core, core-ktx)</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Custom View</td><td>1.0.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX DocumentFile</td><td>1.1.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX DynamicAnimation</td><td>1.0.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Emoji2</td><td>1.4.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Graphics Path</td><td>1.0.1</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Interpolator</td><td>1.0.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Legacy Support Core Utils</td><td>1.0.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Lifecycle</td><td>2.10.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Loader</td><td>1.0.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX LocalBroadcastManager</td><td>1.0.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX NavigationEvent</td><td>1.0.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Print</td><td>1.0.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX ProfileInstaller</td><td>1.4.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX SavedState</td><td>1.4.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Startup</td><td>1.1.1</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Tracing</td><td>1.2.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Transition</td><td>1.6.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX VersionedParcelable</td><td>1.1.1</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>AndroidX Window</td><td>1.5.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>Jetpack Compose Animation</td><td>1.11.2</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>Jetpack Compose Foundation</td><td>1.11.2</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>Jetpack Compose Material 3</td><td>1.4.0</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>Jetpack Compose Material Ripple</td><td>1.8.1</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>Jetpack Compose Runtime</td><td>1.11.2</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>Jetpack Compose UI</td><td>1.11.2</td><td>The Android Open Source Project</td><td>Apache License 2.0</td></tr>
+            <tr><td>Apache Commons Lang</td><td>3.20.0</td><td>The Apache Software Foundation</td><td>Apache License 2.0</td></tr>
+            <tr><td>Bouncy Castle Provider</td><td>1.83</td><td>The Legion of the Bouncy Castle Inc.</td><td>MIT License</td></tr>
+            <tr><td>Guava ListenableFuture</td><td>1.0</td><td>Google (Kevin Bourrillion)</td><td>Apache License 2.0</td></tr>
+            <tr><td>JavaSteam</td><td>1.8.0</td><td>Long Tran and contributors</td><td>MIT License</td></tr>
+            <tr><td>JetBrains Java Annotations</td><td>23.0.0</td><td>JetBrains</td><td>Apache License 2.0</td></tr>
+            <tr><td>JSpecify</td><td>1.0.0</td><td>the JSpecify group</td><td>Apache License 2.0</td></tr>
+            <tr><td>Kotlin standard library</td><td>2.2.21</td><td>JetBrains (the Kotlin team)</td><td>Apache License 2.0</td></tr>
+            <tr><td>kotlinx-io</td><td>0.8.0</td><td>JetBrains</td><td>Apache License 2.0</td></tr>
+            <tr><td>kotlinx.coroutines</td><td>1.11.0</td><td>JetBrains</td><td>Apache License 2.0</td></tr>
+            <tr><td>kotlinx.serialization</td><td>1.9.0</td><td>JetBrains</td><td>Apache License 2.0</td></tr>
+            <tr><td>Ktor client</td><td>3.3.3</td><td>JetBrains</td><td>Apache License 2.0</td></tr>
+            <tr><td>OkHttp</td><td>5.3.2</td><td>Square, Inc.</td><td>Apache License 2.0</td></tr>
+            <tr><td>Okio</td><td>3.16.4</td><td>Square, Inc.</td><td>Apache License 2.0</td></tr>
+            <tr><td>Protocol Buffers for Java</td><td>4.31.1</td><td>Google</td><td>BSD 3-Clause License</td></tr>
+            <tr><td>SLF4J API</td><td>2.0.17</td><td>QOS.ch</td><td>MIT License</td></tr>
+            <tr><td>XZ for Java</td><td>1.11</td><td>Lasse Collin</td><td>BSD Zero Clause License</td></tr>
+            <tr><td>zstd-jni</td><td>1.5.7-6</td><td>Luben Karavelov</td><td>BSD 2-Clause License</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="server">
+      <h2 id="server">In the server</h2>
+      <div class="parchment">
+        <table class="ledger ledger--plain" data-group="server">
+          <thead>
+            <tr><th scope="col">Part</th><th scope="col">Version</th><th scope="col">By</th><th scope="col">Licence</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Go standard library and runtime</td><td>Go 1.26</td><td>The Go Authors</td><td>BSD 3-Clause License</td></tr>
+            <tr><td>github.com/coder/websocket</td><td>v1.8.15</td><td>Coder</td><td>ISC License</td></tr>
+            <tr><td>golang.org/x/crypto</td><td>v0.60.0</td><td>The Go Authors</td><td>BSD 3-Clause License</td></tr>
+            <tr><td>golang.org/x/sys</td><td>v0.50.0</td><td>The Go Authors</td><td>BSD 3-Clause License</td></tr>
+            <tr><td>modernc.org/sqlite</td><td>v1.64.0</td><td>The Sqlite Authors</td><td>BSD 3-Clause License</td></tr>
+            <tr><td>modernc.org/libc</td><td>v1.80.1</td><td>The Libc Authors</td><td>BSD 3-Clause License</td></tr>
+            <tr><td>modernc.org/mathutil</td><td>v1.7.1</td><td>The mathutil Authors</td><td>BSD 3-Clause License</td></tr>
+            <tr><td>modernc.org/memory</td><td>v1.12.1</td><td>The Memory Authors</td><td>BSD 3-Clause License</td></tr>
+            <tr><td>github.com/dustin/go-humanize</td><td>v1.1.0</td><td>Dustin Sallings</td><td>MIT License</td></tr>
+            <tr><td>github.com/google/uuid</td><td>v1.6.0</td><td>Google Inc.</td><td>BSD 3-Clause License</td></tr>
+            <tr><td>github.com/remyoudompheng/bigfft</td><td>v0.0.0-20230129092748-24d4a6f8daec</td><td>The Go Authors</td><td>BSD 3-Clause License</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="fonts">
+      <h2 id="fonts">Fonts of this website</h2>
+      <div class="parchment">
+        <table class="ledger ledger--plain" data-group="fonts">
+          <thead>
+            <tr><th scope="col">Font</th><th scope="col">Version</th><th scope="col">By</th><th scope="col">Licence</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Jacquard 24</td><td>1.002</td><td>The Soft Type Project Authors</td><td><a href="fonts/Jacquard24-OFL.txt">SIL Open Font License 1.1</a></td></tr>
+            <tr><td>EB Garamond</td><td>1.003</td><td>The EB Garamond Project Authors</td><td><a href="fonts/EBGaramond-OFL.txt">SIL Open Font License 1.1</a></td></tr>
+            <tr><td>Silkscreen</td><td>1.001</td><td>The Silkscreen Project Authors</td><td><a href="fonts/Silkscreen-OFL.txt">SIL Open Font License 1.1</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="credits">
+      <h2 id="credits">Credits</h2>
+      <p>The look and behaviour of the Android patcher were inspired by the manager app of the Morphe project, <a href="https://morphe.software">morphe.software</a>. None of its code is included.</p>
+      <p>The colours of this website were measured on screenshots of the game. No artwork, logo or screenshot of the game is used; the sky, the ground, the water and the wood are drawn with CSS.</p>
+    </section>
+  </main>
+</div>
+
+<div class="ground"></div>
+
+<footer class="water">
+  <p>K2C Port is a fan project, not made or endorsed by Raw Fury, Fury Studios or anyone else behind Kingdom Two Crowns. It ships no game files.</p>
+</footer>
+
+</body>
+</html>

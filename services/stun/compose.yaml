@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The STUN server. Usage:
+#   docker compose up -d --build
+#   docker compose ps                       # STATUS should become "healthy"
+#   docker compose exec stun /stund -check  # asks it from inside
+#
+# This is the one service of the project that a reverse proxy cannot front:
+# STUN is UDP, and the server has to see each client's own address and port.
+# So its port is published on the host. See README.md for why that is safe.
+
+name: k2c-stun
+
+services:
+  stun:
+    build:
+      context: .
+      args:
+        VERSION: ${K2C_STUN_VERSION:-dev}
+    image: k2c-stun:${K2C_STUN_VERSION:-dev}
+    restart: unless-stopped
+    stop_signal: SIGTERM
+    stop_grace_period: 5s
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    cpus: 0.5
+    pids_limit: 64
+    ports:
+      # IPv4 only, on purpose: Docker forwards an IPv4 datagram with its
+      # sender's address intact, but hands IPv6 through a proxy process, and
+      # the server would then report the proxy's address to every client.
+      - "0.0.0.0:3478:3478/udp"
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"

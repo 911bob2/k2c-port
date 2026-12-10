@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Build context of services/relay/Dockerfile (the repository root). Everything is
+# left out, then only the server's sources, the public site and the game's
+# loader page (python -m k2c.sitebuild makes the image's web root, /web, from
+# them, with the three files of k2c/ it needs) and the port's licence (it goes
+# into the image's /licences) are let in.
+# The checkout holds private game files in ignored folders (game/, work/,
+# analysis/, tools/, port/mod/ builds): they must never reach an image.
+# services/relay/buildtest checks this file; keep the first line "*".
+*
+!services/relay/
+!apps/site/
+!port/web-shell/page/
+!k2c/__init__.py
+!k2c/layout.py
+!k2c/sitebuild.py
+!LICENSE
+# Inside those, nothing local: build output, editor state, files of a
+# deployment (a web folder or key file kept next to the compose file).
+services/relay/site-files/
+services/relay/data/
+services/relay/web/
+services/relay/proxytest/files/
+**/*.key
+**/.git
+**/*.db
+**/*.db-*
+**/.env
+**/.env.*
+**/node_modules
+# Game data and browser builds never belong in the web root (k2c/sitebuild.py skips them too).
+apps/site/play/game/
+**/*.wasm
+**/*.wasm.*
+**/*.data
+**/*.data.*
+**/*.unityweb
+**/*.k2cweb
+**/__pycache__
+**/*.pyc

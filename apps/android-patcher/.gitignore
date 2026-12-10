@@ -1,0 +1,8 @@
+# Gradle and Android Studio leave these beside the project; none of it is source.
+/.gradle/
+/build/
+/app/build/
+/local.properties
+/.idea/
+/.kotlin/
+*.iml

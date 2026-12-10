@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  The browser end of the direct-path tests (tests/rtc/Program.cs, mode "chrome"). Headless Chrome
+  loads this page from disk; the test drives it over the DevTools protocol by calling the
+  functions of window.k2c and copies the descriptions between it and the native library. The data
+  channel is set up exactly as the game's browser build will: negotiated, id 0, ordered, reliable,
+  binary, no trickle (the description is taken once gathering is complete).
+  No ICE servers: only host candidates, on this machine.
+-->
+<html>
+<head><meta charset="utf-8"><title>k2c rtc peer</title></head>
+<body>
+<script>
+"use strict";
+(function () {
+  const MESSAGE = 65536;
+  const HIGH_WATER = 4 * 1024 * 1024;
+  const LOW_WATER = 1024 * 1024;
+
+  // Message `index` of stream `stream`: 32-bit words from xorshift32, the same as Program.Fill.
+  function fill(words, stream, index) {
+    let x = (Math.imul(stream, 0x01000193) + index + 1) | 0;
+    if (x === 0) x = 1;
+    for (let j = 0; j < words.length; j++) {
+      x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+      words[j] = x;
+    }
+  }
+
+  // Two 32-bit lanes over the words of a stream, the same as Program.Checksum.
+  function Checksum() { this.a = 2166136261; this.b = 0; }
+  Checksum.prototype.add = function (words) {
+    let a = this.a, b = this.b;
+    for (let j = 0; j < words.length; j++) {
+      const w = words[j];
+      a = Math.imul(a ^ w, 16777619);
+      b = (Math.imul(b + w, 0x9E3779B1) + 1) | 0;
+    }
+    this.a = a >>> 0; this.b = b >>> 0;
+  };
+  Checksum.prototype.hex = function () {
+    return (this.a >>> 0).toString(16).padStart(8, "0") + (this.b >>> 0).toString(16).padStart(8, "0");
+  };
+
+  let pc = null, dc = null, s = null;
+
+  function fresh() {
+    s = { open: false, closed: false, openedAt: 0, closedAt: 0, sent: 0, sentMessages: 0, received: 0,
+          receivedMessages: 0, mismatches: 0, texts: [], errors: [], total: 0, stream: 0, peerStream: 0,
+          started: 0, finishedSending: 0, finishedReceiving: 0, sendChecksum: new Checksum(),
+          receiveChecksum: new Checksum(), lowEvents: 0, foreignClosed: 0, state: "new",
+          // for the diagnosis of a stall: what the sender waits for, since when, and the last events
+          waiting: "", waitingSince: 0, lastLowAt: 0, lastMessageAt: 0, pumps: 0, sendErrors: 0, lastSendError: "" };
+  }
+
+  // Chrome enumerates every network interface, loopback included, only for a page with media
+  // permission (otherwise just the default route). The test starts Chrome with a fake microphone
+  // that is granted without a prompt; the track is stopped at once.
+  let permitted = false;
+  async function permission() {
+    if (permitted) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      permitted = true;
+    } catch (e) {
+      // without it, only the default route's address is gathered
+    }
+  }
+
+  function wire() {
+    dc = pc.createDataChannel("k2c", { negotiated: true, id: 0, ordered: true });
+    dc.binaryType = "arraybuffer";
+    dc.bufferedAmountLowThreshold = LOW_WATER;
+    dc.onopen = () => { s.open = true; s.openedAt = performance.now(); };
+    dc.onclose = () => { s.closed = true; s.closedAt = performance.now(); };
+    dc.onerror = (e) => { s.errors.push(String(e.error && e.error.message || e.type)); };
+    dc.onbufferedamountlow = () => { s.lowEvents++; s.lastLowAt = performance.now(); pump(); };
+    dc.onmessage = (e) => {
+      s.lastMessageAt = performance.now();
+      if (typeof e.data === "string") { s.texts.push(e.data); return; }
+      const words = new Uint32Array(e.data);
+      const expected = new Uint32Array(words.length);
+      fill(expected, s.peerStream, s.receivedMessages);
+      for (let j = 0; j < words.length; j++) if (words[j] !== expected[j]) { s.mismatches++; break; }
+      s.receiveChecksum.add(words);
+      s.received += e.data.byteLength;
+      s.receivedMessages++;
+      if (s.total && s.received >= s.total && !s.finishedReceiving) s.finishedReceiving = performance.now();
+    };
+    pc.onconnectionstatechange = () => { s.state = pc.connectionState; };
+  }
+
+  function gathered() {
+    return new Promise((resolve) => {
+      if (pc.iceGatheringState === "complete") return resolve();
+      const timer = setTimeout(resolve, 5000);
+      pc.addEventListener("icegatheringstatechange", () => {
+        if (pc.iceGatheringState === "complete") { clearTimeout(timer); resolve(); }
+      });
+    });
+  }
+
+  function pump() {
+    s.pumps++;
+    if (!s.total || !dc || dc.readyState !== "open") return;
+    const words = new Uint32Array(MESSAGE / 4);
+    s.waiting = "";
+    while (s.sent < s.total && dc.bufferedAmount < HIGH_WATER) {
+      fill(words, s.stream, s.sentMessages);
+      try {
+        dc.send(words);
+      } catch (e) {
+        // A throw here used to end the pump for good: it runs from bufferedamountlow, which comes
+        // only when the buffer crosses the threshold again. Count it and try again shortly.
+        s.sendErrors++; s.lastSendError = String(e && e.message || e);
+        s.waiting = "retry after a send error"; s.waitingSince = performance.now();
+        setTimeout(pump, 50);
+        return;
+      }
+      s.sendChecksum.add(words);
+      s.sent += MESSAGE;
+      s.sentMessages++;
+    }
+    if (s.sent < s.total) {
+      s.waiting = "bufferedamountlow"; s.waitingSince = performance.now();
+    }
+    if (s.sent >= s.total && !s.finishedSending) s.finishedSending = performance.now();
+  }
+
+  window.k2c = {
+    // Answer the native side's offer; resolves to the complete answer.
+    answer: async function (offer) {
+      await permission(); fresh(); pc = new RTCPeerConnection({ iceServers: [] }); wire();
+      await pc.setRemoteDescription({ type: "offer", sdp: offer });
+      await pc.setLocalDescription(await pc.createAnswer());
+      await gathered();
+      return pc.localDescription.sdp;
+    },
+    // Make an offer; resolves to the complete offer.
+    offer: async function () {
+      await permission(); fresh(); pc = new RTCPeerConnection({ iceServers: [] }); wire();
+      await pc.setLocalDescription(await pc.createOffer());
+      await gathered();
+      return pc.localDescription.sdp;
+    },
+    takeAnswer: async function (answer) {
+      await pc.setRemoteDescription({ type: "answer", sdp: answer });
+      return true;
+    },
+    // Send `total` bytes of stream `stream` in 64 KiB messages and expect the peer's `peerStream`.
+    transfer: function (total, stream, peerStream) {
+      s.total = total; s.stream = stream; s.peerStream = peerStream; s.started = performance.now();
+      pump();
+      return true;
+    },
+    sendText: function (text) { dc.send(text); return true; },
+    close: function () { dc.close(); return true; },
+    // Open channels the native side did not ask for (it must close them, and then the connection).
+    openForeign: function (count) {
+      for (let i = 0; i < count; i++) {
+        const extra = pc.createDataChannel("extra" + i);
+        extra.onclose = () => { s.foreignClosed++; };
+      }
+      return true;
+    },
+    status: function () {
+      return { open: s.open, closed: s.closed, state: s.state, sent: s.sent, received: s.received,
+               receivedMessages: s.receivedMessages, mismatches: s.mismatches, texts: s.texts.slice(0, 8),
+               errors: s.errors.slice(0, 8), sendChecksum: s.sendChecksum.hex(),
+               receiveChecksum: s.receiveChecksum.hex(), lowEvents: s.lowEvents, foreignClosed: s.foreignClosed,
+               bufferedAmount: dc ? dc.bufferedAmount : 0,
+               maxMessageSize: pc && pc.sctp ? pc.sctp.maxMessageSize : 0,
+               sendSeconds: s.finishedSending ? (s.finishedSending - s.started) / 1000 : 0,
+               receiveSeconds: s.finishedReceiving ? (s.finishedReceiving - s.started) / 1000 : 0,
+               closedAfter: s.closedAt ? (performance.now() - s.closedAt) / 1000 : -1,
+               total: s.total, sentMessages: s.sentMessages, readyState: dc ? dc.readyState : "none",
+               threshold: dc ? dc.bufferedAmountLowThreshold : 0, waiting: s.waiting,
+               waitingMs: s.waiting ? Math.round(performance.now() - s.waitingSince) : 0,
+               lastLowMs: s.lastLowAt ? Math.round(performance.now() - s.lastLowAt) : -1,
+               lastMessageMs: s.lastMessageAt ? Math.round(performance.now() - s.lastMessageAt) : -1,
+               pumps: s.pumps, sendErrors: s.sendErrors, lastSendError: s.lastSendError,
+               visibility: document.visibilityState, focused: document.hasFocus() };
+    },
+    // Test aid: keep the page's main thread busy for `ms` milliseconds, from a task of its own
+    // (so the DevTools call that asks for it returns at once).
+    block: function (ms) {
+      setTimeout(() => { const until = performance.now() + ms; while (performance.now() < until) { /* busy */ } }, 0);
+      return true;
+    },
+    // The DTLS version and cipher and the selected candidate pair, from getStats().
+    transport: async function () {
+      const out = {};
+      const report = await pc.getStats();
+      report.forEach((r) => {
+        if (r.type === "transport") {
+          out.tlsVersion = r.tlsVersion; out.dtlsCipher = r.dtlsCipher; out.dtlsRole = r.dtlsRole;
+          out.dtlsState = r.dtlsState; out.pair = r.selectedCandidatePairId;
+        }
+      });
+      if (out.pair) {
+        const pair = report.get(out.pair);
+        const local = pair && report.get(pair.localCandidateId), remote = pair && report.get(pair.remoteCandidateId);
+        out.local = local ? local.address + ":" + local.port + " " + local.candidateType : "";
+        out.remote = remote ? remote.address + ":" + remote.port + " " + remote.candidateType : "";
+      }
+      return out;
+    },
+    userAgent: function () { return navigator.userAgent; },
+  };
+})();
+</script>
+</body>
+</html>

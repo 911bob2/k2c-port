@@ -1,0 +1,259 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The account page (docs/services/accounts.md, "Pages"): optional, for cloud saves only.
+     Signed out: sign in, create an account, or play without one. Signed in: the account, its
+     cloud saves, linked devices, sign-ins, password, sign out and deleting the account. The API
+     does every check; this page only shows what it answers. Script: js/account-page.js. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<meta name="description" content="An optional K2C Port account, for cloud saves only.">
+<title>Account - K2C Port</title>
+<link rel="stylesheet" href="design/tokens.css">
+<link rel="stylesheet" href="design/components.css">
+<link rel="stylesheet" href="design/public.css">
+<script type="module" src="js/account-page.js"></script>
+</head>
+<body class="place">
+<a class="skip plank" href="#main">Skip to the text</a>
+
+<div class="sky">
+  <nav aria-label="Site">
+    <ul class="menu">
+      <li><a class="plank plank--wide" href="./">Home</a></li>
+      <li><a class="plank plank--wide" href="get.html">Patcher</a></li>
+      <li><a class="plank plank--wide" href="play/">Play</a></li>
+      <li><a class="plank plank--wide" href="account.html" aria-current="page">Account</a></li>
+      <li><a class="plank plank--wide" href="self-host.html">Self-host</a></li>
+      <li><a class="plank plank--wide" href="faq.html">FAQ</a></li>
+      <li><a class="plank plank--wide" href="licences.html">Licences</a></li>
+    </ul>
+  </nav>
+
+  <main id="main" class="column" tabindex="-1">
+    <h1 class="title">Account</h1>
+    <p class="lead">An account is optional. It keeps your kingdoms on this server as cloud saves, so another phone or browser can carry on. Without one, everything stays on your own devices.</p>
+    <noscript><p class="notice notice--failed">This page needs JavaScript, which is off in this browser.</p></noscript>
+    <div id="notices" role="status" tabindex="-1"></div>
+
+    <!-- The server keeps no accounts. -->
+    <section id="none" aria-labelledby="none-title" hidden>
+      <h2 id="none-title">No accounts on this server</h2>
+      <p>This server keeps no accounts and no saves. Your kingdoms stay on your own devices; save them to a file from the game's menu now and then.</p>
+    </section>
+
+    <!-- Signed out. -->
+    <div id="signed-out" hidden>
+      <section aria-labelledby="sign-in-title">
+        <h2 id="sign-in-title">Sign in</h2>
+        <div id="sign-in-notices" role="status"></div>
+        <form id="sign-in" novalidate>
+          <div class="field">
+            <label for="sign-in-name">Name</label>
+            <input id="sign-in-name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required>
+          </div>
+          <div class="field">
+            <label for="sign-in-password">Password</label>
+            <input id="sign-in-password" name="password" type="password" autocomplete="current-password" maxlength="512" required>
+          </div>
+          <div class="actions"><button class="plank plank--coin" type="submit">Sign in</button></div>
+        </form>
+      </section>
+
+      <section aria-labelledby="register-title">
+        <h2 id="register-title">Create an account</h2>
+        <div id="register-notices" role="status"></div>
+        <p id="register-closed" hidden>Registration is closed on this server. An admin of this server can make an account for you.</p>
+        <form id="register" novalidate hidden>
+          <p class="quiet">A name and a password, nothing else: no e-mail address. Nobody can send you a new password, so keep it somewhere safe. An admin of this server can give you a link to set a new one.</p>
+          <div class="field">
+            <label for="register-name">Name</label>
+            <input id="register-name" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required>
+          </div>
+          <div class="field">
+            <label for="register-password">Password (at least 15 characters)</label>
+            <input id="register-password" name="new-password" type="password" autocomplete="new-password" maxlength="512" required>
+          </div>
+          <div class="field">
+            <label for="register-again">The password again</label>
+            <input id="register-again" type="password" autocomplete="new-password" maxlength="512" required>
+          </div>
+          <div class="actions"><button class="plank" type="submit">Create the account</button></div>
+        </form>
+      </section>
+
+      <section aria-labelledby="local-title">
+        <h2 id="local-title">Play without an account</h2>
+        <p>Your kingdoms stay on your own devices, and nothing is sent to this server for them. The site remembers this choice in this browser only.</p>
+        <p id="local-chosen" class="quiet" hidden>This browser plays without an account.</p>
+        <div class="actions"><button class="plank" type="button" id="local">Play without an account</button></div>
+      </section>
+    </div>
+
+    <!-- Signed in. -->
+    <div id="signed-in" hidden>
+      <dl class="facts">
+        <dt>Name</dt><dd id="account-name"></dd>
+        <dt>Role</dt><dd id="account-role"></dd>
+        <dt>Cloud saves</dt><dd id="account-usage"></dd>
+      </dl>
+      <div class="actions">
+        <a class="plank" href="admin.html" id="users" hidden>Users</a>
+        <button class="plank" type="button" id="sign-out">Sign out</button>
+      </div>
+
+      <section aria-labelledby="saves-title">
+        <h2 id="saves-title">Cloud saves</h2>
+        <div id="saves-notices" role="status" tabindex="-1"></div>
+        <div id="cloud" hidden>
+          <div class="parchment">
+            <table class="ledger">
+              <thead>
+                <tr><th scope="col">Day</th><th scope="col">Kingdom</th><th scope="col">Island</th></tr>
+              </thead>
+              <tbody id="kingdoms"></tbody>
+            </table>
+            <p class="quiet" id="saved"></p>
+          </div>
+          <div class="actions">
+            <button class="plank" type="button" id="download">Save to a file</button>
+            <button class="plank" type="button" id="load">Load from a file</button>
+            <button class="plank" type="button" id="earlier" aria-expanded="false" aria-controls="copies">Earlier copies</button>
+            <button class="plank plank--banner" type="button" id="delete-saves">Delete the cloud saves</button>
+          </div>
+          <section id="copies" aria-label="Earlier copies" hidden>
+            <div class="parchment">
+              <table class="ledger ledger--plain ledger--words">
+                <thead>
+                  <tr><th scope="col">Saved</th><th scope="col">On</th><th scope="col">Size</th><th scope="col"><span class="unseen">Action</span></th></tr>
+                </thead>
+                <tbody id="revisions"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        <div id="empty" hidden>
+          <p>There is no cloud save yet. A linked game or Play page uploads its kingdoms when it saves; or load a .k2csave file.</p>
+          <div class="actions"><button class="plank" type="button" id="load-first">Load from a file</button></div>
+        </div>
+        <input type="file" id="file" class="unseen" accept=".k2csave" tabindex="-1" aria-label="Save archive">
+      </section>
+
+      <section aria-labelledby="devices-title">
+        <h2 id="devices-title">Linked games and Play pages</h2>
+        <p>A linked Android game or browser Play page reads and writes this account's cloud saves and nothing else. To link the Android game, open its saves screen (the second icon, the one whose name ends in saves), press Link to an account and type the code shown here. To link the Play page, press Use cloud saves on it.</p>
+        <div id="devices-notices" role="status"></div>
+        <div class="parchment" id="devices-list" hidden>
+          <table class="ledger ledger--plain ledger--words">
+            <thead>
+              <tr><th scope="col">Device</th><th scope="col">Linked</th><th scope="col">Last used</th><th scope="col"><span class="unseen">Action</span></th></tr>
+            </thead>
+            <tbody id="devices"></tbody>
+          </table>
+        </div>
+        <p id="devices-none" class="quiet" hidden>No game or Play page is linked.</p>
+        <figure class="link-code" id="code" hidden>
+          <span class="plaque"><span class="code" id="code-value"></span></span>
+          <figcaption id="code-caption"></figcaption>
+        </figure>
+        <div class="actions">
+          <button class="plank" type="button" id="link-phone">Link a phone</button>
+          <button class="plank" type="button" id="code-cancel" hidden>Cancel the code</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="sessions-title">
+        <h2 id="sessions-title">Signed-in browsers</h2>
+        <div id="sessions-notices" role="status"></div>
+        <div class="parchment">
+          <table class="ledger ledger--plain ledger--words">
+            <thead>
+              <tr><th scope="col">Browser</th><th scope="col">Signed in</th><th scope="col">Last used</th><th scope="col"><span class="unseen">Action</span></th></tr>
+            </thead>
+            <tbody id="sessions"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="password-title">
+        <h2 id="password-title">Password</h2>
+        <div id="password-notices" role="status"></div>
+        <form id="password-form" novalidate>
+          <input type="text" name="username" autocomplete="username" id="password-user" class="unseen" tabindex="-1" aria-hidden="true">
+          <div class="field">
+            <label for="current">Current password</label>
+            <input id="current" type="password" autocomplete="current-password" maxlength="512" required>
+          </div>
+          <div class="field">
+            <label for="new">New password (at least 15 characters)</label>
+            <input id="new" type="password" autocomplete="new-password" maxlength="512" required>
+          </div>
+          <p class="quiet">Every other browser, linked game and Play page is signed out.</p>
+          <div class="actions"><button class="plank" type="submit">Change the password</button></div>
+        </form>
+      </section>
+
+      <section aria-labelledby="delete-title">
+        <h2 id="delete-title">Delete this account</h2>
+        <p>The account and every cloud save it holds are deleted at once and cannot be brought back. The saves on your devices stay.</p>
+        <div class="actions"><button class="plank plank--banner" type="button" id="delete-account">Delete this account</button></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="ground"></div>
+
+<footer class="water">
+  <p>K2C Port is a fan project, not made or endorsed by Raw Fury, Fury Studios or anyone else behind Kingdom Two Crowns. It ships no game files.</p>
+  <p>An account stores its name, a hash of its password, its cloud saves and its sign-in records, and nothing else.</p>
+</footer>
+
+<dialog class="parchment" id="remove-saves" aria-labelledby="remove-saves-title">
+  <h2 id="remove-saves-title">Delete the cloud saves?</h2>
+  <p>Their earlier copies are deleted too. The saves on your devices stay.</p>
+  <form method="dialog" class="actions">
+    <button class="plank" value="keep" autofocus>Keep them</button>
+    <button class="plank plank--banner" value="delete">Delete</button>
+  </form>
+</dialog>
+
+<dialog class="parchment" id="conflict" aria-labelledby="conflict-title">
+  <h2 id="conflict-title">The cloud save changed. Which one stays?</h2>
+  <dl class="facts">
+    <dt>Cloud</dt><dd id="conflict-cloud"></dd>
+    <dt>File</dt><dd id="conflict-file"></dd>
+  </dl>
+  <form method="dialog" class="actions">
+    <button class="plank" value="cloud" autofocus>Keep the cloud save</button>
+    <button class="plank" value="file">Use the file</button>
+  </form>
+</dialog>
+
+<dialog class="parchment" id="remove-account" aria-labelledby="remove-account-title">
+  <h2 id="remove-account-title">Delete this account?</h2>
+  <p>Its cloud saves go with it. Type the account's name and your password to confirm.</p>
+  <div id="remove-account-notices" role="status"></div>
+  <form id="remove-account-form" novalidate>
+    <div class="field">
+      <label for="remove-account-name">The account's name</label>
+      <input id="remove-account-name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" required>
+    </div>
+    <div class="field">
+      <label for="remove-account-password">Password</label>
+      <input id="remove-account-password" type="password" autocomplete="current-password" maxlength="512" required>
+    </div>
+    <div class="actions">
+      <button class="plank" type="button" id="remove-account-keep">Keep the account</button>
+      <button class="plank plank--banner" type="submit">Delete the account</button>
+    </div>
+  </form>
+</dialog>
+
+</body>
+</html>

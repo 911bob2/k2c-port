@@ -1,0 +1,169 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- "Play in the browser": the player picks the browser file the patcher made (a .k2cweb file,
+     docs/port/browser-bundle.md) and the game runs from it. Nothing is uploaded. The game page is
+     the browser page of the port (port/web-shell/page), which the site serves at play/game/ and
+     which this page shows in a sandboxed frame (#play-stage) with an opaque origin: the game,
+     and whatever a picked file holds, has no cookie, storage or account of this site and talks
+     to this page only by messages (k2c-stage.js; docs/port/browser-bundle.md, "The game frame").
+     This page answers the frame's requests for the game's files with slices of the picked file
+     and keeps the game's stored files (its saves) in this origin's IndexedDB.
+
+     Cloud saves (optional, docs/services/accounts.md): this page syncs the saves itself
+     (k2c-play-cloud.js, with game/k2c-cloud.js's rule), with the site's sign-in on this host,
+     only for a player who signed in here; or, on a Play host of its own, with a saves-only token
+     linked through the site's connect.html. Without either this page makes no account request.
+
+     Files of this folder: k2c-play.js (this page), k2c-bundle.js (reads the file), k2c-stage.js
+     (the game frame), k2c-saves-db.js (the game's stored files), k2c-play-cloud.js (cloud saves),
+     k2c-import.js (keeps or checks a file in a worker), k2c-play.css. From play/game/:
+     k2c-archive.js (save archives) and k2c-cloud.js (the sync rule).
+
+     Content-Security-Policy. The relay's web root (services/relay/internal/web/web.go, PlayCSP
+     and GameCSP; docs/services/relay.md, "Headers by path") sends two policies here. For /play/
+     and below, except /play/game/ (this page and its worker), the page runs no game code:
+       default-src 'none'; script-src 'self'; worker-src 'self'; frame-src 'self';
+       connect-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self';
+       base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+     with X-Frame-Options: DENY. For /play/game/ and below (the game page this page frames), a
+     policy that starts with "sandbox allow-scripts allow-pointer-lock allow-orientation-lock"
+     and lets the game run its code from blob: URLs, compile WebAssembly and talk to a relay
+     (wss:) and a release file (https:), framed by this origin only. Every file also gets
+     X-Content-Type-Options: nosniff, Referrer-Policy: no-referrer, Cross-Origin-Opener-Policy:
+     same-origin and a Permissions-Policy without camera, microphone, geolocation, payment and USB.
+     The meta element below repeats this page's policy.
+     PLAYER MOUNT POINT: the player is built into <main id="play-root">. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; frame-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<meta name="description" content="Play the browser game you made with the K2C Port patcher, from a file on your computer.">
+<title>Play in the browser - K2C Port</title>
+<link rel="stylesheet" href="../design/tokens.css">
+<link rel="stylesheet" href="../design/components.css">
+<link rel="stylesheet" href="../design/public.css">
+<link rel="stylesheet" href="k2c-play.css">
+<script defer src="k2c-bundle.js"></script>
+<script defer src="game/k2c-archive.js"></script>
+<script defer src="game/k2c-cloud.js"></script>
+<script type="module" src="k2c-play.js"></script>
+</head>
+<body class="place">
+<a class="skip plank" href="#play-title">Skip to the text</a>
+
+<div class="sky">
+  <nav aria-label="Site">
+    <ul class="menu">
+      <li><a class="plank plank--wide" href="../">Home</a></li>
+      <li><a class="plank plank--wide" href="../get.html">Patcher</a></li>
+      <li><a class="plank plank--wide" href="./" aria-current="page">Play</a></li>
+      <li><a class="plank plank--wide" href="../account.html">Account</a></li>
+      <li><a class="plank plank--wide" href="../self-host.html">Self-host</a></li>
+      <li><a class="plank plank--wide" href="../faq.html">FAQ</a></li>
+      <li><a class="plank plank--wide" href="../licences.html">Licences</a></li>
+    </ul>
+  </nav>
+
+  <div class="column">
+    <h1 class="title" id="play-title" tabindex="-1">Play in the browser</h1>
+    <main id="play-root" aria-labelledby="play-title">
+      <p>Pick the browser file your patcher made. The file stays on this computer; it is never uploaded.</p>
+      <noscript><p class="notice notice--failed">The game needs JavaScript, which is off in this browser.</p></noscript>
+
+      <div id="play-status" role="status" tabindex="-1"></div>
+
+      <section id="play-kept" aria-labelledby="play-kept-title" hidden>
+        <h2 id="play-kept-title">Kept on this computer</h2>
+        <p id="play-kept-line"></p>
+        <div class="actions">
+          <button id="play-kept-start" class="plank plank--coin" type="button">Play</button>
+          <button id="play-kept-remove" class="plank plank--banner" type="button">Remove</button>
+        </div>
+      </section>
+
+      <section id="play-again" aria-labelledby="play-again-title" hidden>
+        <h2 id="play-again-title">Last file</h2>
+        <p id="play-again-name"></p>
+        <div class="actions">
+          <button id="play-again-open" class="plank" type="button">Open again</button>
+        </div>
+      </section>
+
+      <section id="play-pick" aria-labelledby="play-pick-title">
+        <h2 id="play-pick-title">Browser file</h2>
+        <div class="actions">
+          <button id="play-pick-button" class="plank plank--coin" type="button">Pick the file</button>
+          <input id="play-file" class="unseen" type="file" accept=".k2cweb" tabindex="-1" aria-label="Browser file">
+        </div>
+        <p class="quiet">Or drop the file on this page. It ends in .k2cweb and is about 1.7 GB.</p>
+      </section>
+
+      <div id="play-reading" hidden>
+        <div id="play-bar" class="progress" role="progressbar" aria-labelledby="play-reading-text" aria-valuemin="0" aria-valuemax="100"><i id="play-fill"></i></div>
+        <p id="play-reading-text"></p>
+      </div>
+
+      <section id="play-chosen" aria-labelledby="play-chosen-title" hidden>
+        <h2 id="play-chosen-title">Picked file</h2>
+        <dl class="facts">
+          <dt>File</dt><dd id="play-name"></dd>
+          <dt>Game</dt><dd id="play-what"></dd>
+          <dt>Size</dt><dd id="play-size"></dd>
+        </dl>
+        <div class="actions">
+          <button id="play-start" class="plank plank--coin" type="button">Play</button>
+          <button id="play-keep" class="plank" type="button" hidden>Keep on this computer</button>
+          <button id="play-check" class="plank" type="button">Check the file</button>
+        </div>
+      </section>
+
+      <section id="play-cloud" aria-labelledby="play-cloud-title">
+        <h2 id="play-cloud-title">Cloud saves</h2>
+        <p id="play-cloud-line">Optional. Your kingdoms are saved in this browser. With an account on this server the game also keeps them as cloud saves, so another phone or browser can carry on.</p>
+        <div class="actions">
+          <a id="play-cloud-use" class="plank" href="../connect.html">Use cloud saves</a>
+          <button id="play-cloud-stop" class="plank" type="button" hidden>Stop cloud saves in this browser</button>
+        </div>
+      </section>
+
+      <p class="quiet">Save your kingdoms to a file now and then from the game's menu: a browser can delete a site's data when the disk runs low.</p>
+      <p class="quiet">Only open browser files you made with the K2C Port patcher.</p>
+
+      <dialog id="play-remove-dialog" class="parchment" aria-labelledby="play-remove-title">
+        <h2 id="play-remove-title">Remove the kept file?</h2>
+        <p>Your kingdoms stay. To play again, pick the browser file.</p>
+        <div class="actions">
+          <button id="play-remove-no" class="plank" type="button">Keep it</button>
+          <button id="play-remove-yes" class="plank plank--banner" type="button">Remove</button>
+        </div>
+      </dialog>
+    </main>
+  </div>
+</div>
+
+<div class="ground"></div>
+
+<footer class="water">
+  <p>K2C Port is a fan project, not made or endorsed by Raw Fury, Fury Studios or anyone else behind Kingdom Two Crowns. It ships no game files.</p>
+</footer>
+
+<div id="play-stage" class="stage" hidden>
+  <div id="play-cloud-notices" role="status" tabindex="-1"></div>
+  <dialog id="play-cloud-choice" class="parchment" aria-labelledby="play-cloud-choice-title">
+    <h2 id="play-cloud-choice-title">Both saves changed. Which one stays?</h2>
+    <dl class="facts">
+      <dt>Cloud</dt><dd id="play-cloud-choice-cloud"></dd>
+      <dt>This browser</dt><dd id="play-cloud-choice-local"></dd>
+    </dl>
+    <form class="actions" method="dialog">
+      <button id="play-cloud-choice-use" class="plank" value="cloud">Use the cloud save</button>
+      <button class="plank" value="local">Keep this browser's save</button>
+    </form>
+  </dialog>
+</div>
+</body>
+</html>

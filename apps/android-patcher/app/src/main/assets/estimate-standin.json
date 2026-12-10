@@ -1,0 +1,81 @@
+{
+ "version": 1,
+ "note": "The known work of the stand-in stages (pipeline-standin.json) for Estimate.java, so that the screen tests see the estimate work as it does for the real build: each stand-in stage takes its --seconds times the run's fake_speed, and the calibration times the stand-in for one second, so the measured factor is about fake_speed. Nothing here describes a real build.",
+ "reference": {
+  "device": "the stand-in tool: one second at speed 1",
+  "sample_ms": 1000
+ },
+ "class_factor": {
+  "low": 1.0,
+  "mid": 1.0,
+  "high": 1.0
+ },
+ "parallel_efficiency": 0.9,
+ "io_share": 0.5,
+ "stages": {
+  "source": {
+   "s": 1,
+   "kind": "fixed"
+  },
+  "tools": {
+   "s": 3.0,
+   "kind": "cpu"
+  },
+  "unity": {
+   "s": 5.0,
+   "kind": "cpu"
+  },
+  "calibrate": {
+   "s": 3,
+   "kind": "cpu"
+  },
+  "patch": {
+   "s": 2.0,
+   "kind": "cpu"
+  },
+  "cpp": {
+   "s": 8.0,
+   "kind": "cpu"
+  },
+  "compile": {
+   "s": 25.0,
+   "kind": "cpu"
+  },
+  "link": {
+   "s": 3.0,
+   "kind": "cpu"
+  },
+  "data": {
+   "s": 8.0,
+   "kind": "cpu"
+  },
+  "package": {
+   "s": 4.0,
+   "kind": "cpu"
+  },
+  "sign": {
+   "s": 1,
+   "kind": "fixed"
+  },
+  "web_cpp": {
+   "s": 8.0,
+   "kind": "cpu"
+  },
+  "web_compile": {
+   "s": 25.0,
+   "kind": "cpu"
+  },
+  "web_link": {
+   "s": 10.0,
+   "kind": "cpu"
+  },
+  "web_data": {
+   "s": 10.0,
+   "kind": "cpu"
+  },
+  "web_bundle": {
+   "s": 4.0,
+   "kind": "cpu"
+  }
+ }
+}

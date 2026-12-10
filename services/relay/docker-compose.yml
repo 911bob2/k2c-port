@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The K2C Port relay: rooms and join codes for co-op, open to everyone, protected by
+# limits (docs/services/relay.md; self-hosting: docs/services/self-hosting.md).
+#   python -m k2c.sitefonts    # once, from the repository root: the site's fonts
+#   docker compose up -d --build
+#   docker compose ps          # STATUS should become "healthy"
+#   curl http://127.0.0.1:8080/healthz
+#
+# The build context is the repository root (the image carries the public web
+# root as /web: the site from apps/site/ and the game's loader page at
+# /play/game/, assembled by k2c/sitebuild.py); the root .dockerignore lets only
+# those, three files of k2c/, services/relay/ and LICENSE in.
+#
+# Settings that differ per server (K2C_RELAY_TRUSTED_PROXIES, K2C_RELAY_STUN,
+# K2C_RELAY_ALLOWED_ORIGINS) come from the shell or from a .env file beside
+# this file, which is never committed. Every other setting below is the
+# built-in default, written out so it can be changed in one place.
+#
+# Optional accounts for cloud saves (docs/services/accounts.md) need a
+# writable data volume; this file has none and runs the container read-only.
+# Add the accounts file, which mounts the volume and sets K2C_RELAY_DATA:
+#   docker compose -f docker-compose.yml -f docker-compose.accounts.yml up -d --build
+#
+# By default the relay is published on 127.0.0.1 only, for a reverse proxy
+# running on the same host (outside Docker or with host networking). If
+# Nginx Proxy Manager runs in Docker, use the network variant at the bottom
+# instead and remove the "ports" section.
+
+name: k2c-relay
+
+services:
+  relay:
+    build:
+      context: ../..
+      dockerfile: services/relay/Dockerfile
+      args:
+        VERSION: ${K2C_RELAY_VERSION:-dev}
+    image: k2c-relay:${K2C_RELAY_VERSION:-dev}
+    restart: unless-stopped
+    stop_signal: SIGTERM
+    stop_grace_period: 20s # > K2C_RELAY_SHUTDOWN_TIMEOUT, so rooms close cleanly
+    read_only: true        # nothing is written to disk (accounts: only their volume, see above)
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      K2C_RELAY_ADDR: ":8080"
+      # "1" states that this server is for everyone: it then refuses debug
+      # logging (whole addresses and join codes).
+      K2C_RELAY_PUBLIC: "${K2C_RELAY_PUBLIC:-1}"
+      # Behind a reverse proxy every connection comes from the proxy, so the
+      # client address is taken from X-Forwarded-For, from the proxy only.
+      # Required: "1" behind a proxy, "0" when players connect directly.
+      K2C_RELAY_TRUST_PROXY: "${K2C_RELAY_TRUST_PROXY:-1}"
+      # Which TCP peers are that proxy (required with K2C_RELAY_TRUST_PROXY=1):
+      # comma-separated addresses, CIDR ranges and host names; names are
+      # looked up at start and every 30 s.
+      #   NPM in Docker (the network variant below): NPM's container name,
+      #     e.g. K2C_RELAY_TRUSTED_PROXIES=nginx-proxy-manager in .env
+      #   the port published on 127.0.0.1 for a proxy on the host: "*"
+      K2C_RELAY_TRUSTED_PROXIES: "${K2C_RELAY_TRUSTED_PROXIES:-*}"
+      # Trusted proxies appending to X-Forwarded-For (2 if a CDN sits in front
+      # of the proxy; then the proxy must accept that CDN only).
+      K2C_RELAY_PROXY_HOPS: "1"
+      K2C_RELAY_IPV6_PREFIX: "64"        # IPv6 clients count per /64 for every per-address limit
+      # A closed server: every handshake must carry this key (players write
+      # KEY@host as the server address). Empty: open to everyone. Prefer the
+      # file (a Docker secret, see docs/services/self-hosting.md).
+      K2C_RELAY_KEY: "${K2C_RELAY_KEY:-}"
+      K2C_RELAY_KEY_FILE: "${K2C_RELAY_KEY_FILE:-}"
+      # The public site, the Play page and release.json, baked into the
+      # image. Empty: no pages, "/" answers one line. Mount your own folder
+      # over /web (below; python -m k2c sitebuild <folder> makes one).
+      K2C_RELAY_WEB_ROOT: "/web"
+      # A host name of its own for the Play page (e.g. play.example.org, a
+      # second proxy host to this container): /play/ is then served there
+      # only, other hosts redirect to it, and the site's pages are not
+      # served there. Add it to K2C_RELAY_ALLOWED_ORIGINS too. Empty: /play/
+      # on the site's own host.
+      K2C_RELAY_PLAY_HOST: "${K2C_RELAY_PLAY_HOST:-}"
+      # Where the Play host sends requests for the site's pages (its menu).
+      # Empty: the Play host's name without "play.".
+      K2C_RELAY_SITE_HOST: "${K2C_RELAY_SITE_HOST:-}"
+      # Capacity.
+      K2C_RELAY_MAX_ROOMS: "1000"
+      K2C_RELAY_MAX_CONNS: "4000"
+      K2C_RELAY_MAX_CONNS_PER_IP: "16"   # leaves room for carrier-grade NAT
+      K2C_RELAY_MAX_ROOMS_PER_IP: "8"
+      # Abuse limits: new connections per address, rooms created per address,
+      # failed joins (and wrong keys) per address and over all addresses.
+      K2C_RELAY_CONN_RATE_PER_MIN: "60"
+      K2C_RELAY_CONN_BURST: "20"
+      K2C_RELAY_HOST_RATE_PER_HOUR: "30"
+      K2C_RELAY_HOST_BURST: "10"
+      K2C_RELAY_JOIN_FAIL_PER_MIN: "10"
+      K2C_RELAY_JOIN_FAIL_BURST: "10"
+      K2C_RELAY_JOIN_FAIL_GLOBAL_PER_SEC: "10"
+      K2C_RELAY_JOIN_FAIL_GLOBAL_BURST: "100"
+      # Data plane.
+      K2C_RELAY_MAX_PAYLOAD: "65536"           # bytes per datagram
+      K2C_RELAY_SEND_QUEUE: "1024"             # frames buffered per receiver
+      K2C_RELAY_SEND_QUEUE_BYTES: "1048576"
+      K2C_RELAY_MAX_QUEUED_BYTES: "268435456"  # all receivers together
+      # Inbound bytes per second, after a burst: per connection and per
+      # address. A connection over its rate is read more slowly, never cut.
+      K2C_RELAY_CONN_BYTES_PER_SEC: "1048576"
+      K2C_RELAY_CONN_BYTES_BURST: "16777216"
+      K2C_RELAY_IP_BYTES_PER_SEC: "2097152"
+      K2C_RELAY_IP_BYTES_BURST: "33554432"
+      # Timers (Go durations).
+      K2C_RELAY_IDLE_TTL: "10m"          # room closed after no traffic for this long
+      K2C_RELAY_ROOM_MAX_AGE: "24h"      # room closed at this age whatever its traffic (0 = never)
+      K2C_RELAY_HANDSHAKE_TIMEOUT: "10s"
+      K2C_RELAY_PING_INTERVAL: "20s"
+      K2C_RELAY_PONG_TIMEOUT: "15s"
+      K2C_RELAY_WRITE_TIMEOUT: "10s"
+      K2C_RELAY_SHUTDOWN_TIMEOUT: "10s"
+      # Browser Origin patterns allowed to open /v1/ws besides same-host: the
+      # origin of the browser player page your players use.
+      K2C_RELAY_ALLOWED_ORIGINS: "${K2C_RELAY_ALLOWED_ORIGINS:-}"
+      # GET /metrics (Prometheus text). Unauthenticated: with "1", block
+      # /metrics in the proxy.
+      K2C_RELAY_METRICS: "0"
+      K2C_RELAY_LOG_LEVEL: "info"        # debug logs whole addresses and join codes
+      # STUN servers announced to players for the direct path between them
+      # (at most two, "stun:host[:port]"). Empty: none.
+      K2C_RELAY_STUN: "${K2C_RELAY_STUN:-}"
+    # volumes:
+    #   # Your own site or release.json instead of the baked-in one:
+    #   - ./web:/web:ro
+    #   # The key as a file (and K2C_RELAY_KEY_FILE=/run/secrets/relay.key):
+    #   - ./relay.key:/run/secrets/relay.key:ro
+    ports:
+      # host 127.0.0.1:8080 -> container 8080. Change the host port with
+      # K2C_RELAY_HOST_PORT=9000 docker compose up -d
+      - "127.0.0.1:${K2C_RELAY_HOST_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "/relay", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M  # K2C_RELAY_MAX_QUEUED_BYTES keeps queued frames at half of it
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # --- Variant for Nginx Proxy Manager running in Docker -------------------
+    # Remove the "ports" section above and uncomment these lines (and the
+    # top-level "networks" block below). NPM then forwards to
+    # http://k2c-relay:8080 over the shared network; no port is published.
+    # networks:
+    #   npm:
+    #     aliases: [k2c-relay]
+
+# networks:
+#   npm:
+#     external: true
+#     name: npm_default   # the network NPM's container is attached to
+#                         # (docker network ls; often <npm-project>_default)

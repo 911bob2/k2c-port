@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The Play page's way to cloud saves (docs/services/accounts.md, "The Play page and cloud
+     saves"). The Play page links here. On this site's host the Play page uses the site's sign-in:
+     signed in, this page says so and leads back. A Play page on a Play host of its own needs a
+     token: signed in, the player allows it, and the server answers the Play page's own address
+     with a one-use link code in the fragment, which the Play page redeems for a token that
+     reaches the saves and nothing else. Script: js/connect.js. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<meta name="description" content="Let the browser Play page keep cloud saves for your K2C Port account.">
+<title>Use cloud saves - K2C Port</title>
+<link rel="stylesheet" href="design/tokens.css">
+<link rel="stylesheet" href="design/components.css">
+<link rel="stylesheet" href="design/public.css">
+<script type="module" src="js/connect.js"></script>
+</head>
+<body class="place">
+<a class="skip plank" href="#main">Skip to the text</a>
+
+<div class="sky">
+  <nav aria-label="Site">
+    <ul class="menu">
+      <li><a class="plank plank--wide" href="./">Home</a></li>
+      <li><a class="plank plank--wide" href="get.html">Patcher</a></li>
+      <li><a class="plank plank--wide" href="play/">Play</a></li>
+      <li><a class="plank plank--wide" href="account.html" aria-current="page">Account</a></li>
+      <li><a class="plank plank--wide" href="self-host.html">Self-host</a></li>
+      <li><a class="plank plank--wide" href="faq.html">FAQ</a></li>
+      <li><a class="plank plank--wide" href="licences.html">Licences</a></li>
+    </ul>
+  </nav>
+
+  <main id="main" class="column" tabindex="-1">
+    <h1 class="title">Use cloud saves</h1>
+    <noscript><p class="notice notice--failed">This page needs JavaScript, which is off in this browser.</p></noscript>
+    <div id="notices" role="status" tabindex="-1"></div>
+
+    <section id="none" aria-labelledby="none-title" hidden>
+      <h2 id="none-title">No accounts on this server</h2>
+      <p>This server keeps no accounts and no saves. The Play page keeps your kingdoms in this browser; save them to a file from the game's menu now and then.</p>
+      <div class="actions"><a class="plank" href="play/">Back to Play</a></div>
+    </section>
+
+    <section id="sign-in-first" aria-labelledby="sign-in-first-title" hidden>
+      <h2 id="sign-in-first-title">Sign in first</h2>
+      <p>Cloud saves need an account on this server. Sign in, or create one, and you come back here.</p>
+      <div class="actions">
+        <a class="plank plank--coin" href="account.html#sign-in" id="go-sign-in">Sign in</a>
+        <a class="plank" href="account.html#register" id="go-register">Create an account</a>
+        <a class="plank" href="play/">Play without an account</a>
+      </div>
+    </section>
+
+    <section id="on" aria-labelledby="on-title" hidden>
+      <h2 id="on-title">Cloud saves are on</h2>
+      <p id="on-for"></p>
+      <p>The Play page uses this sign-in: the game loads the newest cloud save when it starts and uploads your kingdoms when it saves. You stay signed in on this browser until you sign out on the account page.</p>
+      <div class="actions"><a class="plank plank--coin" href="play/" id="on-back">Back to Play</a></div>
+    </section>
+
+    <section id="allow" aria-labelledby="allow-title" hidden>
+      <h2 id="allow-title">Let the Play page keep cloud saves?</h2>
+      <p id="allow-for"></p>
+      <p>The Play page gets a token that reads and writes this account's cloud saves, nothing else: it cannot sign in, change the password or delete the account. It shows up under Linked games and Play pages on the account page, where you can remove it.</p>
+      <div class="actions">
+        <button class="plank plank--coin" type="button" id="allow-button">Allow</button>
+        <a class="plank" href="play/">Not now</a>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="ground"></div>
+
+<footer class="water">
+  <p>K2C Port is a fan project, not made or endorsed by Raw Fury, Fury Studios or anyone else behind Kingdom Two Crowns. It ships no game files.</p>
+</footer>
+
+</body>
+</html>

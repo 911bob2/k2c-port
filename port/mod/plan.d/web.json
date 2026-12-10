@@ -1,0 +1,67 @@
+{
+  // SPDX-License-Identifier: AGPL-3.0-or-later
+  // The browser port (Unity's WebGL player; docs/port/patches.md, "Browser"). Applied after
+  // port/mod/plan.json and the other fragments, on every target: each hook does what the original
+  // did unless Application.platform is WebGLPlayer (K2C.Mod.Browser.WebPage.IsWeb).
+  "mod_assembly": "K2C.Mod.dll",
+  "patches": [
+    // ---- tasks and timers: one thread, no thread pool, no timers in a browser --------------------
+    // The save writer's pauses between chunks (Filer.DotNetAgent.SaveFileToDiskAsync) are already
+    // over in a browser, so the write happens at once. Must come before the general Task.Delay
+    // entry, which would otherwise take these call sites.
+    { "op": "redirect_call", "assembly": "Assembly-CSharp.dll", "target": "System.Threading.Tasks.Task::Delay",
+      "params": ["System.Int32"], "within": "Filer/DotNetAgent",
+      "hook": "K2C.Mod.Browser.TaskHooks::SaveWriterDelay" },
+    // Every other Task.Delay (Oracle.ResetPay, UNetRouter.PollMessages, console save managers):
+    // completed by the mod's per-frame pump once the time has passed.
+    { "op": "redirect_call", "assembly": "*", "target": "System.Threading.Tasks.Task::Delay",
+      "params": ["System.Int32"], "hook": "K2C.Mod.Browser.TaskHooks::Delay" },
+    { "op": "redirect_call", "assembly": "*", "target": "System.Threading.Tasks.Task::Delay",
+      "params": ["System.Int32", "System.Threading.CancellationToken"], "hook": "K2C.Mod.Browser.TaskHooks::DelayWithToken", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "System.Threading.Tasks.Task::Delay",
+      "params": ["System.TimeSpan"], "hook": "K2C.Mod.Browser.TaskHooks::DelaySpan", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "System.Threading.Tasks.Task::Delay",
+      "params": ["System.TimeSpan", "System.Threading.CancellationToken"], "hook": "K2C.Mod.Browser.TaskHooks::DelaySpanWithToken", "optional": true },
+    // GlobalSaveData.SaveAsync: Task.Run (JSON and gzip of the save) then ContinueWith (the file
+    // write). In a browser the run happens at once and the continuation on the next pump.
+    { "op": "redirect_call", "assembly": "*", "target": "System.Threading.Tasks.Task::Run",
+      "params": ["System.Action", "System.Threading.CancellationToken"], "hook": "K2C.Mod.Browser.TaskHooks::RunWithToken" },
+    { "op": "redirect_call", "assembly": "*", "target": "System.Threading.Tasks.Task::Run",
+      "params": ["System.Action"], "hook": "K2C.Mod.Browser.TaskHooks::Run", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "System.Threading.Tasks.Task::ContinueWith",
+      "params": ["System.Action`1<System.Threading.Tasks.Task>", "System.Threading.CancellationToken"],
+      "hook": "K2C.Mod.Browser.TaskHooks::ContinueWithToken" },
+    { "op": "redirect_call", "assembly": "*", "target": "System.Threading.Tasks.Task::ContinueWith",
+      "params": ["System.Action`1<System.Threading.Tasks.Task>"], "hook": "K2C.Mod.Browser.TaskHooks::ContinueWith", "optional": true },
+
+    // ---- the save agent: the file agent, with its storage test logged --------------------------------
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Filer/DotNetAgent", "method": "GetOnCompatiblePlatform",
+      "hook": "K2C.Mod.Browser.WebHooks::Filer_DotNetAgent_GetOnCompatiblePlatform" },
+    // The game's own saves (Game's run loop, ProgramDirector, GlobalSaveData's helpers): the
+    // completion callback is wrapped so a browser stores each save the moment it is written
+    // (WebHooks.GlobalSaveData_SaveAsync); elsewhere the call is unchanged.
+    { "op": "redirect_call", "assembly": "Assembly-CSharp.dll", "target": "GlobalSaveData::SaveAsync",
+      "params": ["System.Action`1<Coatsink.Common.SaveLoadResult>"],
+      "hook": "K2C.Mod.Browser.WebHooks::GlobalSaveData_SaveAsync" },
+
+    // ---- the canvas belongs to the page ---------------------------------------------------------------
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "ScreenManager", "method": "SetFullScreen",
+      "hook": "K2C.Mod.Browser.WebHooks::ScreenManager_SetFullScreen" },
+    { "op": "redirect_call", "assembly": "Assembly-CSharp.dll", "target": "UnityEngine.Screen::SetResolution",
+      "params": ["System.Int32", "System.Int32", "System.Boolean"], "hook": "K2C.Mod.Browser.WebHooks::Screen_SetResolution" },
+    { "op": "redirect_call", "assembly": "Assembly-CSharp.dll", "target": "UnityEngine.Screen::get_dpi",
+      "hook": "K2C.Mod.Browser.WebHooks::Screen_Dpi" },
+
+    // ---- a phone browser looks like the Android port, a desktop browser like the desktop game ---------
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Menu", "method": "SelectScale",
+      "hook": "K2C.Mod.Browser.WebHooks::Menu_SelectScale" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Util", "method": "get_IsRunningOnSmallScreenDevice",
+      "hook": "K2C.Mod.Browser.WebHooks::Util_IsRunningOnSmallScreenDevice" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "PerPlatformDisabler", "method": "Awake",
+      "hook": "K2C.Mod.Browser.WebHooks::PerPlatformDisabler_Awake" },
+
+    // ---- quitting does not stop the player in a page ----------------------------------------------------
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.Application::Quit", "params": [],
+      "hook": "K2C.Mod.Browser.WebHooks::Application_Quit" }
+  ]
+}

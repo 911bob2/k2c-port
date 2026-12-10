@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The public relay behind an nginx reverse proxy configured like an Nginx Proxy Manager proxy
+# host. Used by the `backend-proxy` test suite; the server itself is not published, only the
+# proxy. The suite writes the web root (files/web: a page, release.json and a large file for
+# ranges) and removes it again.
+name: k2c-relay-proxytest
+
+services:
+  relay:
+    build:
+      context: ../../..
+      dockerfile: services/relay/Dockerfile
+      args:
+        VERSION: proxytest
+    image: k2c-relay:proxytest
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      K2C_RELAY_ADDR: ":8080"
+      K2C_RELAY_TRUST_PROXY: "1"
+      # The proxy by its container name, as NPM's in a real setup (the suite
+      # makes the name unique per run). It resolves only once the proxy's
+      # container exists, after the relay has started: the relay trusts
+      # nobody until then.
+      K2C_RELAY_TRUSTED_PROXIES: "${K2C_PROXYTEST_NGINX:-k2c-proxytest-nginx}"
+      K2C_RELAY_PROXY_HOPS: "1"
+      # Debug logs whole addresses: the suite checks which one the relay saw. It is a test
+      # server, so K2C_RELAY_PUBLIC stays off (a public server refuses debug).
+      K2C_RELAY_LOG_LEVEL: "debug"
+      # Small enough that the suite can reach it from one address: the per-address connection
+      # cap must count the client behind the proxy, not the proxy.
+      K2C_RELAY_MAX_CONNS_PER_IP: "4"
+      K2C_RELAY_CONN_RATE_PER_MIN: "600"
+      K2C_RELAY_CONN_BURST: "100"
+      K2C_RELAY_WEB_ROOT: "/web"
+    volumes:
+      - ./files/web:/web:ro
+    healthcheck:
+      test: ["CMD", "/relay", "-healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 2s
+
+  proxy:
+    image: nginx:1.27-alpine
+    container_name: "${K2C_PROXYTEST_NGINX:-k2c-proxytest-nginx}"
+    depends_on:
+      relay:
+        condition: service_healthy
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:${K2C_PROXYTEST_PORT:-18081}:80"

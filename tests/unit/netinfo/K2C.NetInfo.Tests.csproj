@@ -1,0 +1,29 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  Stand-alone tests of the network overlay's pure parts (docs/port/network-overlay.md): the
+  one-minute rings and their statistics (Net/Direct/LinkSampler.cs), the candidate pair reduced
+  to types and family (Net/Direct/PairInfo.cs), the link's received-byte counters
+  (Net/Links/PeerLink.cs) and the overlay's words and graph (Hud/NetOverlayText.cs). The sources
+  are the mod's own files, compiled here without Unity or the game. Run through
+  tests/unit/test_net_overlay_units.py.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>K2C.NetInfo.Tests</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\Links\*.cs" Link="Mod\Links\%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\Direct\*.cs" Link="Mod\Direct\%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\port\native\rtc\cs\RtcNative.cs" Link="Mod\RtcNative.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Hud\NetOverlayText.cs" Link="Mod\NetOverlayText.cs" />
+  </ItemGroup>
+</Project>

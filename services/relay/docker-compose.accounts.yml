@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Optional accounts and cloud saves (docs/services/accounts.md), on top of
+# docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.accounts.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.accounts.yml exec relay /relay account bootstrap NAME
+# The last line makes the first admin and prints a one-time link to set its
+# password; there is no default account or password.
+#
+# The container stays read-only; the one writable place is the named volume
+# at /data, which holds the SQLite file (accounts, sessions, saves). Back it
+# up with "/relay backup /data/backup.db" while the server runs. Without this
+# file the server keeps no accounts and writes nothing.
+#
+# Set in .env beside the compose files (never committed):
+#   K2C_RELAY_ORIGIN=https://k2c.example.org      the site's public origin (required)
+# The Play page stays at /play/ on the same host; the session cookie is sent
+# with /api/v1/ only and needs a key the Play page never holds
+# (docs/services/accounts.md, "The Play page on the same host"). A host name
+# of its own for the Play page (K2C_RELAY_PLAY_HOST in docker-compose.yml)
+# is an optional extra.
+
+services:
+  relay:
+    environment:
+      K2C_RELAY_DATA: "/data"
+      K2C_RELAY_ORIGIN: "${K2C_RELAY_ORIGIN:?set K2C_RELAY_ORIGIN, the site's public origin}"
+      # "admin": admins open and close registration on the Users page (open at
+      # first). "closed": closed for good; admins create every account.
+      K2C_RELAY_REGISTRATION: "${K2C_RELAY_REGISTRATION:-admin}"
+      # Save sizes: the largest archive, what one account keeps (its last 10
+      # revisions), what every account keeps together (0: no bound).
+      K2C_RELAY_SAVE_MAX_BYTES: "4194304"
+      K2C_RELAY_SAVE_QUOTA_BYTES: "16777216"
+      K2C_RELAY_SAVE_TOTAL_BYTES: "4294967296"
+      K2C_RELAY_MAX_ACCOUNTS: "5000"
+      # Password hashes at once; each takes 64 MiB while it runs (the memory
+      # limit is 512M).
+      K2C_RELAY_HASH_CONCURRENCY: "2"
+    volumes:
+      - k2c-data:/data
+
+volumes:
+  k2c-data:

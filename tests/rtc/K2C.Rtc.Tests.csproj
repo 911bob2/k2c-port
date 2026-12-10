@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  Desktop tests of the direct path's native library (port/native/rtc, built by python -m k2c rtc build)
+  through the C# binding the mod will use (port/native/rtc/cs/RtcNative.cs, compiled here unchanged).
+  Run by the suite "rtc" (k2c/suites/rtc.py); the environment variable K2C_RTC_LIBRARY names the
+  k2c_rtc.dll to load.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <AssemblyName>K2C.Rtc.Tests</AssemblyName>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\port\native\rtc\cs\RtcNative.cs" Link="Native\RtcNative.cs" />
+  </ItemGroup>
+</Project>

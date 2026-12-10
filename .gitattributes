@@ -1,0 +1,6 @@
+# One line ending in the repository, whatever the editor or the system.
+* text=auto eol=lf
+# Windows' cmd reads batch files with CRLF line ends.
+*.bat text eol=crlf
+*.png binary
+*.jar binary

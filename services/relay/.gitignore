@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Files of a deployment beside the compose file, never committed: the site's
+# files, the accounts' data folder, test files and local settings.
+/site-files/
+/data/
+/proxytest/files/
+.env

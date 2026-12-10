@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The launcher icon before Android 8 (no adaptive icons): the same two layers, stacked. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@mipmap/app_icon_background" />
+    <item android:drawable="@mipmap/app_icon_foreground" />
+</layer-list>

@@ -1,0 +1,39 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  k2c-phonepatch: the patch step of the build for a device that has no C# compiler.
+
+  On a PC the mod is compiled per build (k2c/mod.py). A phone cannot compile C#, so the patcher app
+  carries a mod assembly that was compiled once on a PC, and this tool does the rest on the device:
+  it writes the per-user values into that assembly's metadata and applies the patch plan to the
+  user's game assemblies.
+
+  The plan code is the PC patcher's own source (port/patch-tool/Plan.cs, port/patch-tool/PlanApplier.cs), compiled
+  into this tool by link, so both apply a plan the same way and neither project edits the other.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>LatestMajor</RollForward>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>k2c-phonepatch</AssemblyName>
+    <RootNamespace>K2C.PhonePatch</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <K2CPatcherDir Condition="'$(K2CPatcherDir)' == ''">..\..\patch-tool</K2CPatcherDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(K2CPatcherDir)\Plan.cs" Link="Patcher\Plan.cs" />
+    <Compile Include="$(K2CPatcherDir)\PlanApplier.cs" Link="Patcher\PlanApplier.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,27 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  Tests of the direct path's wiring without Unity or the game: the signalling frames, the SDP
+  rules, the path label, and two session transports (NetLinks, one host and one joiner) over an
+  in-memory relay, with an in-memory WebRTC stand-in and, when it has been built, the real native
+  library (k2c_rtc.dll beside the program). The sources are the mod's own files, compiled with the
+  mod's language level. Run through tests/unit/test_direct.py.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>K2C.Direct.Tests</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\Links\*.cs" Link="Mod\Links\%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\Direct\*.cs" Link="Mod\Direct\%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\port\native\rtc\cs\RtcNative.cs" Link="Mod\RtcNative.cs" />
+  </ItemGroup>
+</Project>

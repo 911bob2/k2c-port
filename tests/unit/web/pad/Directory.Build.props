@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  K2C.Pad.Tests sits inside tests/unit/web, whose own project (K2C.Web.Tests) compiles every .cs
+  file below it. So this project keeps its intermediate files out of the source tree (generated
+  .cs files there would be compiled into K2C.Web.Tests as well), and its sources compile only
+  where K2C_PAD_TESTS is defined (an empty file in K2C.Web.Tests).
+-->
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)..\..\..\..\work\pad-tests\obj\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>

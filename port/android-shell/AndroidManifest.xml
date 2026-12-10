@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Manifest of the port's APK. ${package} and ${label} are filled in by the build. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="${package}"
+    android:installLocation="auto">
+
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+
+    <!-- Online co-op goes through the relay; the patch notice asks the release file at most once
+         a day (it can be switched off on the Mod page); optional cloud saves, only after the player
+         linked the device on the saves screen, go to the server's account API
+         (docs/port/cloud-saves.md). Nothing else in the port uses the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <supports-screens
+        android:smallScreens="true"
+        android:normalScreens="true"
+        android:largeScreens="true"
+        android:xlargeScreens="true"
+        android:anyDensity="true" />
+
+    <!-- networkSecurityConfig: https only, clear text to 127.0.0.1 alone (the tests' server). -->
+    <application
+        android:label="${label}"
+        android:icon="@mipmap/app_icon"
+        android:isGame="true"
+        android:appCategory="game"
+        android:allowBackup="false"
+        android:extractNativeLibs="false"
+        android:hasFragileUserData="true"
+        android:networkSecurityConfig="@xml/network_security_config">
+
+        <!-- Lets `adb shell simpleperf` profile the release build (no effect on normal use). -->
+        <profileable android:shell="true" />
+
+        <!-- The launcher entry: on a linked device it brings the saves in step with the cloud, then
+             starts the game; on any other it starts the game at once. It runs in the game's process
+             and task and finishes once the game starts. -->
+        <activity
+            android:name="org.k2c.port.StartActivity"
+            android:exported="true"
+            android:theme="@style/UnityThemeSelector"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The game. Exported so that the test tools can start it directly (that skips the
+             cloud check of StartActivity). -->
+        <activity
+            android:name="org.k2c.port.PortActivity"
+            android:exported="true"
+            android:theme="@style/UnityThemeSelector"
+            android:screenOrientation="sensorLandscape"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:hardwareAccelerated="false"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density">
+            <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
+            <meta-data android:name="notch_support" android:value="true" />
+        </activity>
+
+        <!-- Save export and import. Its own launcher entry, process and task: it must work while the
+             game is not running, and it stops the game before it replaces saves. -->
+        <activity
+            android:name="org.k2c.port.SavesActivity"
+            android:exported="true"
+            android:label="${label} saves"
+            android:theme="@android:style/Theme.DeviceDefault"
+            android:process=":saves"
+            android:taskAffinity="${package}.saves"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The licences (assets/licenses/NOTICES.txt), opened from the saves screen, in its process
+             and task. -->
+        <activity
+            android:name="org.k2c.port.LicencesActivity"
+            android:exported="false"
+            android:label="Licences"
+            android:theme="@android:style/Theme.DeviceDefault"
+            android:process=":saves"
+            android:taskAffinity="${package}.saves" />
+
+        <!-- The game version this APK was built from; written into exported save archives. -->
+        <meta-data android:name="org.k2c.game-version" android:value="v${game_version}" />
+
+        <meta-data android:name="unity.splash-mode" android:value="0" />
+        <meta-data android:name="unity.splash-enable" android:value="false" />
+        <meta-data android:name="unity.launch-fullscreen" android:value="true" />
+        <meta-data android:name="unity.render-outside-safearea" android:value="true" />
+        <meta-data android:name="unity.auto-report-fully-drawn" android:value="true" />
+        <meta-data android:name="unity.auto-set-game-state" android:value="true" />
+        <meta-data android:name="unityplayer.SkipPermissionsDialog" android:value="true" />
+        <meta-data android:name="notch.config" android:value="portrait|landscape" />
+    </application>
+</manifest>

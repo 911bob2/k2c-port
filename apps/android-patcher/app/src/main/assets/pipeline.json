@@ -1,0 +1,563 @@
+{
+  "version": 2,
+  "note": "The patcher's stages, in order. '@builtin:<name>' is done by the app itself (source: the game copy, from this device or from Steam; tools: unpack the build tools of the APK; unity: Unity's parts for the run's target, fetched from Unity once the player has agreed; calibrate: measure this device's speed for the estimate; finish: the APK under the name the result screen installs). '@phonebuild:<stage>' runs one stage of the build's Python under the bundled tools: python -m k2c.phonebuild stage <stage> --config <file> (docs/patchers/phone-patcher-build.md). The weights are the stages' shares of the overall bar, from the times measured on the reference device. '@phoneweb:<stage>' runs one stage of the browser build the same way: python -m k2c.phoneweb stage <stage> --config <file>, the same settings file (docs/patchers/phone-patcher-web.md); 'webtools' fetches the libraries of its programs from Termux, only for a browser build. A run for both targets runs the Android stages, then the browser's. 'inputs' names what a stage reads besides the stages it needs (game, patch, tools, abi, options, device) and 'outputs' the files that hold its results across runs: a stage whose inputs, needs and outputs are unchanged since it last ended well is not run again (StagePlan.java). A stage without 'outputs' always runs.",
+  "stages": [
+    {
+      "id": "source",
+      "title": "Get your copy of the game",
+      "weight": 2,
+      "resumable": true,
+      "targets": [
+        "android",
+        "web"
+      ],
+      "needs": [],
+      "inputs": [
+        "game"
+      ],
+      "outputs": [
+        "${depot}/KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll"
+      ],
+      "command": [
+        "@builtin:source"
+      ]
+    },
+    {
+      "id": "tools",
+      "title": "Unpack the build tools",
+      "weight": 3,
+      "resumable": false,
+      "targets": [
+        "android",
+        "web"
+      ],
+      "needs": [],
+      "inputs": [
+        "tools"
+      ],
+      "outputs": [
+        "${tools}/.id"
+      ],
+      "command": [
+        "@builtin:tools"
+      ]
+    },
+    {
+      "id": "unity",
+      "title": "Get Unity's parts",
+      "weight": 2,
+      "resumable": true,
+      "targets": [
+        "android",
+        "web"
+      ],
+      "needs": [
+        "tools"
+      ],
+      "inputs": [
+        "tools",
+        "abi"
+      ],
+      "outputs": [
+        "${unity}/.k2c-checked-${target}-${abi}"
+      ],
+      "command": [
+        "@builtin:unity"
+      ]
+    },
+    {
+      "id": "webtools",
+      "title": "Get the browser tools",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "tools"
+      ],
+      "inputs": [
+        "tools"
+      ],
+      "outputs": [
+        "${files}/webtools/k2c-webtools.json"
+      ],
+      "command": [
+        "@builtin:webtools"
+      ]
+    },
+    {
+      "id": "calibrate",
+      "title": "Measure this device",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "android",
+        "web"
+      ],
+      "needs": [
+        "tools"
+      ],
+      "inputs": [
+        "tools",
+        "abi",
+        "device"
+      ],
+      "outputs": [],
+      "command": [
+        "@builtin:calibrate"
+      ]
+    },
+    {
+      "id": "patch",
+      "title": "Add the mod to the game's code",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "source",
+        "tools"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phonebuild:patch"
+      ]
+    },
+    {
+      "id": "link-managed",
+      "title": "Remove unused library code",
+      "weight": 3,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "patch",
+        "unity"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phonebuild:link-managed"
+      ]
+    },
+    {
+      "id": "convert",
+      "title": "Turn the game's code into C++",
+      "weight": 14,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "link-managed"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phonebuild:convert"
+      ]
+    },
+    {
+      "id": "compile",
+      "title": "Compile for this phone",
+      "weight": 52,
+      "resumable": true,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "convert"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phonebuild:compile"
+      ]
+    },
+    {
+      "id": "link-native",
+      "title": "Link the game's library",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "compile"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phonebuild:link-native"
+      ]
+    },
+    {
+      "id": "shaders",
+      "title": "Translate the shaders",
+      "weight": 4,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "source",
+        "tools"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phonebuild:shaders"
+      ]
+    },
+    {
+      "id": "data",
+      "title": "Convert graphics and sound",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "link-native",
+        "shaders",
+        "unity"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phonebuild:data"
+      ]
+    },
+    {
+      "id": "java",
+      "title": "Build the Java side",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "unity",
+        "tools"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phonebuild:java"
+      ]
+    },
+    {
+      "id": "package",
+      "title": "Pack the APK",
+      "weight": 5,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "data",
+        "java",
+        "link-native"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phonebuild:package"
+      ]
+    },
+    {
+      "id": "sign",
+      "title": "Sign the APK",
+      "weight": 9,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "package"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phonebuild:sign"
+      ]
+    },
+    {
+      "id": "finish",
+      "title": "Get the APK ready to install",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "sign"
+      ],
+      "inputs": [],
+      "command": [
+        "@builtin:finish"
+      ]
+    },
+    {
+      "id": "web-patch",
+      "title": "Add the mod to the game's code (browser)",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "source",
+        "tools"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phoneweb:patch"
+      ]
+    },
+    {
+      "id": "web-link-managed",
+      "title": "Remove unused library code (browser)",
+      "weight": 2,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-patch",
+        "unity"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phoneweb:link-managed"
+      ]
+    },
+    {
+      "id": "web-convert",
+      "title": "Turn the game's code into C++ (browser)",
+      "weight": 9,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-link-managed"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phoneweb:convert"
+      ]
+    },
+    {
+      "id": "web-compile",
+      "title": "Compile for the browser",
+      "weight": 45,
+      "resumable": true,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-convert",
+        "webtools"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phoneweb:compile"
+      ]
+    },
+    {
+      "id": "web-registration",
+      "title": "Write the engine's start-up tables",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-link-managed"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phoneweb:registration"
+      ]
+    },
+    {
+      "id": "web-link",
+      "title": "Link the game's code",
+      "weight": 3,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-compile",
+        "web-registration",
+        "webtools"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phoneweb:link"
+      ]
+    },
+    {
+      "id": "web-optimize",
+      "title": "Make the code smaller",
+      "weight": 10,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-link"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phoneweb:optimize"
+      ]
+    },
+    {
+      "id": "web-framework",
+      "title": "Put the code together",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-optimize"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phoneweb:framework"
+      ]
+    },
+    {
+      "id": "web-data",
+      "title": "Convert graphics and sound (browser)",
+      "weight": 22,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-convert",
+        "unity"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phoneweb:data"
+      ]
+    },
+    {
+      "id": "web-site",
+      "title": "Prepare the browser files",
+      "weight": 3,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-framework",
+        "web-data"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phoneweb:site"
+      ]
+    },
+    {
+      "id": "web-bundle",
+      "title": "Write the browser file",
+      "weight": 3,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-site"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@phoneweb:bundle"
+      ]
+    }
+  ]
+}

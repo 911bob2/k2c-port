@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The two patchers. Their version, size and SHA-256 are read from release.json when the page
+     loads (js/get.js; format in docs/patchers/patcher-versions.md); everything else works without
+     JavaScript. Content-Security-Policy: as on index.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<meta name="description" content="Download the K2C Port patcher for Android or Windows, check the file, and see the five steps it walks you through.">
+<title>Get the patcher - K2C Port</title>
+<link rel="stylesheet" href="design/tokens.css">
+<link rel="stylesheet" href="design/components.css">
+<link rel="stylesheet" href="design/public.css">
+<script type="module" src="js/get.js"></script>
+</head>
+<body class="place">
+<a class="skip plank" href="#main">Skip to the text</a>
+
+<div class="sky">
+  <nav aria-label="Site">
+    <ul class="menu">
+      <li><a class="plank plank--wide" href="./">Home</a></li>
+      <li><a class="plank plank--wide" href="get.html" aria-current="page">Patcher</a></li>
+      <li><a class="plank plank--wide" href="play/">Play</a></li>
+      <li><a class="plank plank--wide" href="account.html">Account</a></li>
+      <li><a class="plank plank--wide" href="self-host.html">Self-host</a></li>
+      <li><a class="plank plank--wide" href="faq.html">FAQ</a></li>
+      <li><a class="plank plank--wide" href="licences.html">Licences</a></li>
+    </ul>
+  </nav>
+
+  <main id="main" class="column" tabindex="-1">
+    <h1 class="title">Get the patcher</h1>
+    <p>Both patchers build the same game from your copy. Take the one for the device you build on.</p>
+    <div id="release-notice" role="status"></div>
+    <p>The files are served from the project's <a href="https://github.com/911bob2/k2c-port/releases">release page on GitHub</a>, next to the source code they are built from.</p>
+
+    <section class="download" aria-labelledby="android">
+      <h2 id="android">Android patcher</h2>
+      <p>An app for your phone. It makes the Android game, the browser file, or both. Needs Android 9 or newer and about 14 GB of free storage (15 GB to make both).</p>
+      <div class="parchment">
+        <dl class="facts" id="android-figures" hidden>
+          <dt>File</dt><dd id="android-file"></dd>
+          <dt>Version</dt><dd id="android-version"></dd>
+          <dt>Size</dt><dd id="android-size"></dd>
+          <dt>SHA-256</dt><dd class="hash" id="android-sha256"></dd>
+        </dl>
+        <p id="android-none">The file name, version, size and SHA-256 of the current APK are listed in <a href="release.json">release.json</a>.</p>
+      </div>
+      <div class="actions" id="android-actions" hidden><a class="plank plank--coin" id="android-link" href="release.json">Download the APK</a></div>
+
+      <h3>Allow the install</h3>
+      <ol>
+        <li>Open the downloaded APK from your browser's downloads.</li>
+        <li>Android asks whether your browser may install apps. Tap Settings, turn on Allow from this source, then go back.</li>
+        <li>Tap Install.</li>
+      </ol>
+      <p>The same switch is under Settings, Apps, Special app access, Install unknown apps. The names differ a little between phone makers. When the patcher installs the game it builds, Android asks the same question for the patcher.</p>
+    </section>
+
+    <section class="download" aria-labelledby="pc">
+      <h2 id="pc">PC patcher</h2>
+      <p>A program for Windows, 64-bit. It makes the Android game, which you then copy to the phone, the browser file, or both. Needs about 12 GB of free disk space, 21 GB for both. On first run it downloads build tools from Google, Adoptium, Maven Central and Unity: 229 MB for the Android game, 232 MB for the browser file (with an FFmpeg build from its publisher's release page), 419 MB for both.</p>
+      <div class="parchment">
+        <dl class="facts" id="pc-figures" hidden>
+          <dt>File</dt><dd id="pc-file"></dd>
+          <dt>Version</dt><dd id="pc-version"></dd>
+          <dt>Size</dt><dd id="pc-size"></dd>
+          <dt>SHA-256</dt><dd class="hash" id="pc-sha256"></dd>
+        </dl>
+        <p id="pc-none">The file name, version, size and SHA-256 of the current zip are listed in <a href="release.json">release.json</a>.</p>
+      </div>
+      <div class="actions" id="pc-actions" hidden><a class="plank" id="pc-link" href="release.json">Download the zip</a></div>
+      <p>Unzip it and double-click <code>K2C_Patcher_gui.exe</code> in that folder. Its window has the same five steps as the app; <code>K2C_Patcher_cli.exe</code> beside it is the same patcher on the command line.</p>
+    </section>
+
+    <section aria-labelledby="check">
+      <h2 id="check">Check the file</h2>
+      <p>Compare the SHA-256 above with the one your computer reports. If they differ, delete the file and download it again.</p>
+      <ul>
+        <li>Windows: <code>certutil -hashfile FILE SHA256</code></li>
+        <li>macOS: <code>shasum -a 256 FILE</code></li>
+        <li>Linux: <code>sha256sum FILE</code></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="steps">
+      <h2 id="steps">The five steps</h2>
+      <ol class="steps">
+        <li>
+          <h3>What to build</h3>
+          <p>Pick the Android game, the browser file or both. The patcher shows the free space that needs and what you have.</p>
+        </li>
+        <li>
+          <h3>The game</h3>
+          <p>Sign in to Steam with the account that owns the game, or download the Mac version yourself with the Steam console and pick the zip. Only the sign-in adds your DLC.</p>
+        </li>
+        <li>
+          <h3>Download</h3>
+          <p>The game comes from Steam and 50 to 150 MB of engine parts from Unity, after you agree to Unity's terms. For the browser file, 16 MB of open-source tools also come from Termux's package server. Downloads resume if the connection drops.</p>
+        </li>
+        <li>
+          <h3>Server</h3>
+          <p>Online play goes through k2c.911bob.dev, which is filled in. Change it only if you <a href="self-host.html">run your own server</a>.</p>
+        </li>
+        <li>
+          <h3>Build</h3>
+          <p>The patcher shows how long the build will take on your device, then builds. Keep the phone on its charger; if Android stops the build, it carries on where it was.</p>
+        </li>
+      </ol>
+      <p>Then install the game. The patcher offers to export its signing key: keep a copy. Updates must be signed with the same key, or Android makes you uninstall first and your saves are lost.</p>
+    </section>
+
+    <section aria-labelledby="updates">
+      <h2 id="updates">Updates</h2>
+      <p>When a new patch is out, the patcher's home screen says so and Update rebuilds only what changed. The game says so once at its title screen. Both ask release.json at most once a day and send nothing else; each has a switch to turn the check off.</p>
+      <p id="patches" hidden></p>
+    </section>
+  </main>
+</div>
+
+<div class="ground"></div>
+
+<footer class="water">
+  <p>K2C Port is a fan project, not made or endorsed by Raw Fury, Fury Studios or anyone else behind Kingdom Two Crowns. It ships no game files.</p>
+</footer>
+
+</body>
+</html>

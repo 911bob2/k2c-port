@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The test build only: its service can be started from adb (am start-foreground-service),
+     which is how tests run a build and single tools inside the app without the screen. The
+     release build's service stays closed to everything but the app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service
+            android:name="org.k2c.patcher.PatchService"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+</manifest>

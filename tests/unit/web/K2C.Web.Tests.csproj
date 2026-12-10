@@ -1,0 +1,23 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  Stand-alone tests of the mod's game-independent browser code: the per-frame task scheduler
+  that replaces Task.Delay / Task.Run / ContinueWith in a browser, the touch decision, the
+  canvas density and the page command language. The sources are the mod's own files, compiled
+  here without Unity or the game. Run through tests/unit/test_web_logic.py.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>K2C.Web.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Browser\FrameTasks.cs" Link="Mod\FrameTasks.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Browser\WebRules.cs" Link="Mod\WebRules.cs" />
+  </ItemGroup>
+</Project>

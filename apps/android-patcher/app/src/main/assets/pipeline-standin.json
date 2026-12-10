@@ -1,0 +1,485 @@
+{
+  "version": 1,
+  "note": "The stand-in stage list of the tests (chosen with the test build's switch pipeline=standin): the same engine and screens as a real run, with a stand-in tool in place of the build. '@tool:<name>' is libk2c<name>.so in the app's native library directory, '@builtin:<name>' is done by the app itself. Placeholders: ${out} ${work} ${jobs} ${depot}. The real stages are in pipeline.json. The stand-in stages that stand for the tools, Unity's parts and the calibration leave a file behind (their 'outputs'), so a second build leaves them out the way the real stages are left out. The calibration times the stand-in tool (one second at speed 1) against estimate-standin.json.",
+  "stages": [
+    {
+      "id": "source",
+      "title": "Get your copy of the game",
+      "weight": 8,
+      "resumable": true,
+      "targets": [
+        "android",
+        "web"
+      ],
+      "needs": [],
+      "inputs": [
+        "game"
+      ],
+      "outputs": [
+        "${depot}/KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll"
+      ],
+      "command": [
+        "@builtin:source"
+      ]
+    },
+    {
+      "id": "tools",
+      "title": "Unpack the build tools",
+      "weight": 3,
+      "resumable": false,
+      "targets": [
+        "android",
+        "web"
+      ],
+      "needs": [],
+      "inputs": [
+        "tools"
+      ],
+      "outputs": [
+        "${tools}/standin.id"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "tools",
+        "--items",
+        "0",
+        "--seconds",
+        "3",
+        "--text",
+        "unpacking",
+        "--out-file",
+        "${tools}/standin.id",
+        "--out-mb",
+        "0"
+      ]
+    },
+    {
+      "id": "unity",
+      "title": "Get Unity's parts",
+      "weight": 8,
+      "resumable": true,
+      "targets": [
+        "android",
+        "web"
+      ],
+      "needs": [
+        "tools"
+      ],
+      "inputs": [
+        "tools",
+        "abi"
+      ],
+      "outputs": [
+        "${unity}/.k2c-checked-${abi}"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "unity",
+        "--items",
+        "12",
+        "--seconds",
+        "5",
+        "--text",
+        "fetching part",
+        "--out-file",
+        "${unity}/.k2c-checked-${abi}",
+        "--out-mb",
+        "0"
+      ]
+    },
+    {
+      "id": "calibrate",
+      "title": "Measure this device",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "android",
+        "web"
+      ],
+      "needs": [
+        "tools"
+      ],
+      "inputs": [
+        "tools",
+        "abi",
+        "device"
+      ],
+      "outputs": [],
+      "command": [
+        "@builtin:calibrate",
+        "@tool:standin",
+        "--stage",
+        "calibrate",
+        "--items",
+        "0",
+        "--seconds",
+        "1",
+        "--text",
+        "measuring"
+      ]
+    },
+    {
+      "id": "patch",
+      "title": "Add the mod to the game's code",
+      "weight": 2,
+      "resumable": false,
+      "targets": [
+        "android",
+        "web"
+      ],
+      "needs": [
+        "source"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "patch",
+        "--items",
+        "3",
+        "--seconds",
+        "2",
+        "--text",
+        "patching assembly"
+      ]
+    },
+    {
+      "id": "cpp",
+      "title": "Turn the game's code into C++",
+      "weight": 10,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "patch",
+        "unity"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "cpp",
+        "--items",
+        "0",
+        "--seconds",
+        "8",
+        "--memory-mb",
+        "300",
+        "--text",
+        "converting"
+      ]
+    },
+    {
+      "id": "compile",
+      "title": "Compile for this phone",
+      "weight": 45,
+      "resumable": true,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "cpp"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "compile",
+        "--items",
+        "937",
+        "--seconds",
+        "25",
+        "--memory-mb",
+        "120",
+        "--text",
+        "compiling"
+      ]
+    },
+    {
+      "id": "link",
+      "title": "Link the game's library",
+      "weight": 2,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "compile"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "link",
+        "--items",
+        "0",
+        "--seconds",
+        "3",
+        "--memory-mb",
+        "200",
+        "--text",
+        "linking"
+      ]
+    },
+    {
+      "id": "data",
+      "title": "Convert graphics and sound",
+      "weight": 10,
+      "resumable": true,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "source",
+        "unity"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "data",
+        "--items",
+        "420",
+        "--seconds",
+        "8",
+        "--text",
+        "converting file",
+        "--names",
+        "1"
+      ]
+    },
+    {
+      "id": "package",
+      "title": "Pack the APK",
+      "weight": 8,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "link",
+        "data"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "package",
+        "--items",
+        "60",
+        "--seconds",
+        "4",
+        "--text",
+        "packing",
+        "--out-file",
+        "${out}/k2c-port.apk",
+        "--out-mb",
+        "2",
+        "--names",
+        "1"
+      ]
+    },
+    {
+      "id": "sign",
+      "title": "Sign the APK",
+      "weight": 2,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "package"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@builtin:sign"
+      ]
+    },
+    {
+      "id": "web_cpp",
+      "title": "Turn the game's code into C++ for the browser",
+      "weight": 10,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "patch",
+        "unity"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "web_cpp",
+        "--items",
+        "0",
+        "--seconds",
+        "8",
+        "--memory-mb",
+        "300",
+        "--text",
+        "converting"
+      ]
+    },
+    {
+      "id": "web_compile",
+      "title": "Compile for the browser",
+      "weight": 45,
+      "resumable": true,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web_cpp"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "web_compile",
+        "--items",
+        "850",
+        "--seconds",
+        "25",
+        "--memory-mb",
+        "120",
+        "--text",
+        "compiling"
+      ]
+    },
+    {
+      "id": "web_link",
+      "title": "Link the browser program",
+      "weight": 12,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web_compile"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "web_link",
+        "--items",
+        "0",
+        "--seconds",
+        "10",
+        "--memory-mb",
+        "500",
+        "--text",
+        "linking"
+      ]
+    },
+    {
+      "id": "web_data",
+      "title": "Convert graphics and sound for the browser",
+      "weight": 12,
+      "resumable": true,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "source",
+        "unity"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "web_data",
+        "--items",
+        "3650",
+        "--seconds",
+        "10",
+        "--text",
+        "converting clip",
+        "--names",
+        "1"
+      ]
+    },
+    {
+      "id": "web_bundle",
+      "title": "Pack the browser bundle",
+      "weight": 6,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web_link",
+        "web_data"
+      ],
+      "inputs": [
+        "patch",
+        "options",
+        "abi"
+      ],
+      "command": [
+        "@tool:standin",
+        "--stage",
+        "web_bundle",
+        "--items",
+        "40",
+        "--seconds",
+        "4",
+        "--text",
+        "packing",
+        "--out-file",
+        "${out}/game.k2cweb",
+        "--out-mb",
+        "3"
+      ]
+    }
+  ]
+}

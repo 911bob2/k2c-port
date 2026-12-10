@@ -1,0 +1,103 @@
+{
+  // SPDX-License-Identifier: AGPL-3.0-or-later
+  // Patch plan applied by k2c-patcher to the game's own assemblies (see docs/port/patches.md for
+  // what each entry does and why). Hooks live in K2C.Mod.dll.
+  "mod_assembly": "K2C.Mod.dll",
+  "patches": [
+    // ---- bootstrap -------------------------------------------------------------------------
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Managers", "method": "DisableAnalytics",
+      "hook": "K2C.Mod.Hooks.PlatformHooks::Managers_DisableAnalytics" },
+
+    // ---- isolation: saves and preferences (no-ops unless K2C_DATA_DIR is set) --------------
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.Application::get_persistentDataPath",
+      "hook": "K2C.Mod.Isolation::PersistentDataPath" },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::SetInt",
+      "hook": "K2C.Mod.Isolation::Prefs_SetInt" },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::GetInt", "params": ["System.String", "System.Int32"],
+      "hook": "K2C.Mod.Isolation::Prefs_GetIntDefault", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::GetInt", "params": ["System.String"],
+      "hook": "K2C.Mod.Isolation::Prefs_GetInt", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::SetFloat",
+      "hook": "K2C.Mod.Isolation::Prefs_SetFloat", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::GetFloat", "params": ["System.String", "System.Single"],
+      "hook": "K2C.Mod.Isolation::Prefs_GetFloatDefault", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::GetFloat", "params": ["System.String"],
+      "hook": "K2C.Mod.Isolation::Prefs_GetFloat", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::SetString",
+      "hook": "K2C.Mod.Isolation::Prefs_SetString", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::GetString", "params": ["System.String", "System.String"],
+      "hook": "K2C.Mod.Isolation::Prefs_GetStringDefault", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::GetString", "params": ["System.String"],
+      "hook": "K2C.Mod.Isolation::Prefs_GetString", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::HasKey",
+      "hook": "K2C.Mod.Isolation::Prefs_HasKey" },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::DeleteKey",
+      "hook": "K2C.Mod.Isolation::Prefs_DeleteKey", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::DeleteAll",
+      "hook": "K2C.Mod.Isolation::Prefs_DeleteAll", "optional": true },
+    { "op": "redirect_call", "assembly": "*", "target": "UnityEngine.PlayerPrefs::Save",
+      "hook": "K2C.Mod.Isolation::Prefs_Save" },
+
+    // ---- Steam -----------------------------------------------------------------------------
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "SteamManager", "method": "Awake",
+      "hook": "K2C.Mod.Hooks.SteamHooks::SteamManager_Awake" },
+    { "op": "replace", "assembly": "Assembly-CSharp.dll", "type": "SteamManager", "method": "get_Initialized",
+      "hook": "K2C.Mod.Hooks.SteamHooks::SteamManager_Initialized" },
+    { "op": "replace", "assembly": "Assembly-CSharp.dll", "type": "SteamPlatformManager", "method": "GetSteamAuthTicket",
+      "hook": "K2C.Mod.Hooks.SteamHooks::GetSteamAuthTicket" },
+    { "op": "replace", "assembly": "Assembly-CSharp.dll", "type": "SteamPlatformManager", "method": "LocalUsername",
+      "hook": "K2C.Mod.Hooks.SteamHooks::LocalUsername" },
+    { "op": "replace", "assembly": "Assembly-CSharp.dll", "type": "SteamPlatformManager", "method": "RemoteUsername",
+      "hook": "K2C.Mod.Hooks.SteamHooks::RemoteUsername" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "SteamPlatformManager", "method": "CreateLobby",
+      "hook": "K2C.Mod.Hooks.SteamHooks::CreateLobby" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "SteamPlatformManager", "method": "JoinLobbyFromBoot",
+      "hook": "K2C.Mod.Hooks.SteamHooks::JoinLobbyFromBoot" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "SteamPlatformManager", "method": "OpenStorePage",
+      "hook": "K2C.Mod.Hooks.SteamHooks::OpenStorePage" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "SteamPlatformManager", "method": "HandleBuyDlcRequest",
+      "hook": "K2C.Mod.Hooks.SteamHooks::HandleBuyDlcRequest" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "SteamPlatformManager", "method": "HandleBuyFullGameRequest",
+      "hook": "K2C.Mod.Hooks.SteamHooks::HandleBuyFullGameRequest" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "SteamPlatformManager", "method": "ResetAllStats",
+      "hook": "K2C.Mod.Hooks.SteamHooks::ResetAllStats" },
+    { "op": "redirect_call", "assembly": "*", "target": "Steamworks.SteamUtils::IsSteamRunningOnSteamDeck",
+      "hook": "K2C.Mod.Hooks.SteamHooks::IsSteamRunningOnSteamDeck" },
+    { "op": "redirect_call", "assembly": "*", "target": "Steamworks.SteamUtils::IsSteamInBigPictureMode",
+      "hook": "K2C.Mod.Hooks.SteamHooks::IsSteamInBigPictureMode" },
+
+    // ---- online services: PlayFab, analytics, seasonal events, in-app purchases --------------
+    { "op": "replace", "assembly": "Assembly-CSharp.dll", "type": "PlayfabManager", "method": "SendPlayfabRequest",
+      "hook": "K2C.Mod.Hooks.OnlineHooks::SendPlayfabRequest" },
+    { "op": "replace", "assembly": "PlayFab.dll", "type": "PlayFab.PluginManager", "method": "CreatePlayFabTransportPlugin",
+      "hook": "K2C.Mod.Hooks.OnlineHooks::CreatePlayFabTransportPlugin" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "PlayfabAnalytics", "method": "Setup",
+      "hook": "K2C.Mod.Hooks.OnlineHooks::PlayfabAnalytics_Setup" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "PlayfabAnalytics", "method": "SendEvent",
+      "hook": "K2C.Mod.Hooks.OnlineHooks::PlayfabAnalytics_SendEvent" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "PlayfabAnalytics", "method": "SetPlayerStatistic",
+      "hook": "K2C.Mod.Hooks.OnlineHooks::PlayfabAnalytics_SetPlayerStatistic" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "SeasonalEventManager", "method": "OnEnable",
+      "hook": "K2C.Mod.Hooks.OnlineHooks::SeasonalEventManager_OnEnable" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "InAppPurchaseManager", "method": "OnEnable",
+      "hook": "K2C.Mod.Hooks.OnlineHooks::InAppPurchaseManager_OnEnable" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "InAppPurchaseManager", "method": "Start",
+      "hook": "K2C.Mod.Hooks.OnlineHooks::InAppPurchaseManager_Start" },
+
+    // ---- DLC: answered from the build-time owned list --------------------------------------
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "DlcService", "method": "SetCurrentProvider",
+      "hook": "K2C.Mod.Hooks.DlcHooks::SetCurrentProvider" },
+
+    // ---- platform behaviour the macOS build hard-codes -------------------------------------
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Rewired.InputManager", "method": "DetectPlatform",
+      "hook": "K2C.Mod.Hooks.RewiredHooks::DetectPlatform" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Rewired.Utils.ExternalTools", "method": "GetPlatformInitializer",
+      "hook": "K2C.Mod.Hooks.RewiredHooks::GetPlatformInitializer" },
+    { "op": "replace", "assembly": "Assembly-CSharp.dll", "type": "CS.Platform.Android.Client.Part.AndroidAabUtils",
+      "method": "get_AssetPacksPresent", "hook": "K2C.Mod.Hooks.PlatformHooks::AssetPacksPresent" },
+    { "op": "replace", "assembly": "Assembly-CSharp.dll", "type": "AndroidManager", "method": "GetAndroidAPILevel",
+      "hook": "K2C.Mod.Hooks.PlatformHooks::GetAndroidAPILevel" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "TouchControls", "method": "Init",
+      "hook": "K2C.Mod.Hooks.PlatformHooks::TouchControls_Init" }
+  ]
+}

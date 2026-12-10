@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Manifest of the patcher app: it builds the port on the device from the user's own copy of
+     the game. Built with Gradle by k2c/patcherapp.py. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:installLocation="internalOnly">
+
+    <!-- Steam, Unity's parts, the server check and the version check. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- The build runs in a foreground service for as long as it takes, with the device awake. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Asked for on the build step: some phones stop long tasks to save battery. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Hands the built APK to Android's installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- The game files, the built APK and the browser file are kept in Download/K2C_Patcher, where
+         the player can see and delete them (Shared.java). Android 11 and later need no permission
+         for the app's own files there; Android 9 and 10 need this one (asked on the Storage screen). -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <!-- "All files access": asked for only when the folder holds game files an earlier install made,
+         which this install cannot read otherwise. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+    <!-- The home card reads which version of the built game is installed. -->
+    <queries>
+        <package android:name="org.k2c.port" />
+    </queries>
+
+    <!-- extractNativeLibs: the pipeline's tools are executables shipped as lib*.so; Android only
+         lets an app run programs from its installed native library directory.
+         usesCleartextTraffic: a server somebody hosts at home is often plain http (an address such
+         as 192.168.1.20:8080); step 4's check and the version check must be able to ask it. What
+         the app itself asks by default is https, and a patch is used only if its signature verifies.
+         requestLegacyExternalStorage: Android 10 lets the app use Download/K2C_Patcher by path. -->
+    <application
+        android:usesCleartextTraffic="true"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:hasFragileUserData="true"
+        android:requestLegacyExternalStorage="true"
+        android:largeHeap="false"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/PatcherTheme">
+
+        <activity
+            android:name="org.k2c.patcher.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|fontScale|layoutDirection|density">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Owns a run. specialUse: no time limit (dataSync services are stopped after six hours
+             in a day, and a low-end phone can need longer). -->
+        <service
+            android:name="org.k2c.patcher.PatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Builds the game on this device from the user's own copy; a build runs for a long time and must not be cut short" />
+        </service>
+
+        <!-- Keeps the app in the foreground while a Steam sign-in waits for the approval in the
+             Steam app or for a code, so that switching to the Steam app does not end it. -->
+        <service
+            android:name="org.k2c.patcher.SignInService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a Steam sign-in open while the user approves it in the Steam app or reads the code from e-mail" />
+        </service>
+
+        <!-- Receives the installer's answer for the APK the patcher handed over. -->
+        <receiver
+            android:name="org.k2c.patcher.InstallReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

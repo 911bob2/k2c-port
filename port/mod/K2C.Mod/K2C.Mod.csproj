@@ -1,0 +1,89 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  The K2C mod assembly: hook methods called by patched game code, plus a bootstrap object
+  and the automation channel. It is compiled against a publicized *reference* copy of the
+  user's game assemblies (see k2c/mod.py); the shipped game assemblies keep their original
+  visibility.
+
+  Build properties (all passed by k2c/mod.py):
+    K2CRefDir      folder with the reference copies of the game assemblies
+    K2CEngineDir   folder with Unity's engine assemblies (UnityEngine*.dll)
+    K2COwnedDlc    comma-separated Steam app ids configured for DLC availability (may be empty)
+    K2CModVersion  the patch version (k2c/version.py PATCH_VERSION); shown as GAME-PATCH
+    K2CProtocolVersion the patch's co-op protocol number (k2c/version.py PROTOCOL_VERSION); a
+                   record for the patchers and reports: the handshake uses Session.ModNetVersion,
+                   which a unit test keeps equal to it
+    K2CRelayUrl    default multiplayer relay (may be empty)
+    K2CGameVersion version of the game copy (may be empty; Application.version is the fallback)
+    K2CReleaseUrl  address of the release file the patch notice reads (may be empty: the game then
+                   asks the relay's own host for /release.json)
+    K2CTarget      "web" for the browser build: compiles Web/** (the JavaScript bridge imports,
+                   [DllImport("__Internal")]) and defines K2C_WEB. Any other value or none: those
+                   files are left out, since an unresolved "__Internal" import stops the IL2CPP link
+                   of Android and the desktop player.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>K2C.Mod</AssemblyName>
+    <RootNamespace>K2C.Mod</RootNamespace>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <!-- Lets the mod use members the game keeps private (see docs/port/patches.md, "Access to private members"). -->
+    <K2CAllowUnsafe Condition="'$(K2CAllowUnsafe)' == ''">true</K2CAllowUnsafe>
+    <AllowUnsafeBlocks>$(K2CAllowUnsafe)</AllowUnsafeBlocks>
+    <DefineConstants Condition="'$(K2CIgnoresAccess)' == 'false'">$(DefineConstants);K2C_NO_IGNORES_ACCESS</DefineConstants>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS1701;CS1702</NoWarn>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Deterministic>true</Deterministic>
+    <!-- No git commit in the assembly's version text: with it every commit changes the assembly,
+         and the compiled game code (minutes of IL2CPP) is thrown away for nothing. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DebugType>portable</DebugType>
+    <K2CModVersion Condition="'$(K2CModVersion)' == ''">0.1.0</K2CModVersion>
+    <Version>$(K2CModVersion)</Version>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- k2c/mod.py puts MSBuild's objects outside the project (one folder per target); generated
+         sources of an older build in obj\ beside the project must not be compiled. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(K2CTarget)' == 'web'">
+    <DefineConstants>$(DefineConstants);K2C_WEB</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(K2CTarget)' != 'web'">
+    <Compile Remove="Web\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="K2C.Target" Value="$(K2CTarget)" />
+    <AssemblyMetadata Include="K2C.OwnedDlc" Value="$(K2COwnedDlc)" />
+    <AssemblyMetadata Include="K2C.ModVersion" Value="$(K2CModVersion)" />
+    <!-- Default multiplayer relay (ws:// or wss:// URL); K2C_RELAY / debug.k2c.relay override it. -->
+    <AssemblyMetadata Include="K2C.RelayUrl" Value="$(K2CRelayUrl)" />
+    <!-- Version of the game copy the build was made from; part of the multiplayer compatibility tag. -->
+    <AssemblyMetadata Include="K2C.GameVersion" Value="$(K2CGameVersion)" />
+    <!-- Where the game asks, at most once a day, whether a newer patch exists (Net/UpdateCheck.cs). -->
+    <AssemblyMetadata Include="K2C.ReleaseUrl" Value="$(K2CReleaseUrl)" />
+    <!-- The co-op protocol number the build was made for (equal to Session.ModNetVersion). -->
+    <AssemblyMetadata Include="K2C.ProtocolVersion" Value="$(K2CProtocolVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The direct path's C# binding, the same file the desktop tests compile (tests/rtc). -->
+    <Compile Include="..\..\native\rtc\cs\RtcNative.cs" Link="Rtc\RtcNative.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(K2CRefDir)' != ''">
+    <Reference Include="$(K2CRefDir)\*.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(K2CEngineDir)' != ''">
+    <Reference Include="$(K2CEngineDir)\UnityEngine*.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="K2CCheckReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(K2CRefDir)' == '' Or '$(K2CEngineDir)' == ''"
+           Text="Build the mod through k2c/mod.py (python -m k2c.mod), which supplies K2CRefDir and K2CEngineDir." />
+  </Target>
+</Project>

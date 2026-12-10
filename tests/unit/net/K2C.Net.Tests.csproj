@@ -1,0 +1,32 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  Stand-alone tests of the mod's game-independent network code (relay protocol helpers,
+  framing, the WebSocket client on both transports, the cheat console's command language). The sources are the mod's own files, compiled here without
+  Unity or the game. Run through tests/unit/test_net_framing.py (pure logic) and
+  tests/integration/test_multiplayer_relayclient.py (against a local relay).
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>K2C.Net.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\RelayProtocol.cs" Link="Mod\RelayProtocol.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\Framing.cs" Link="Mod\Framing.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\PlayerNames.cs" Link="Mod\PlayerNames.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\WatchRules.cs" Link="Mod\WatchRules.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\PoolOpLedger.cs" Link="Mod\PoolOpLedger.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\RelayClient.cs" Link="Mod\RelayClient.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\ThreadedRelayTransport.cs" Link="Mod\ThreadedRelayTransport.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\PolledRelayTransport.cs" Link="Mod\PolledRelayTransport.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\PolledSocket.cs" Link="Mod\PolledSocket.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\VersionRules.cs" Link="Mod\VersionRules.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Cheats\CheatCommand.cs" Link="Mod\CheatCommand.cs" />
+  </ItemGroup>
+</Project>

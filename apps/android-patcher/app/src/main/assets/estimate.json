@@ -1,0 +1,130 @@
+{
+ "version": 1,
+ "note": "The known work of every stage, measured on the reference device, for the estimate of how long a build takes (Estimate.java). kind: cpu = seconds x the device's factor; parallel = processor-seconds x factor / (compilers at once x parallel_efficiency); io = seconds x (1 + (factor - 1) x io_share); fixed = seconds. s_full and cpu_s_full are the figures with full generic sharing (the default of a run). The device's factor is the time of the calibration sample on the device over reference.sample_ms; class_factor is the guess used until the sample has been compiled. The figures with full sharing are from one build inside the app on the reference device (docs/patchers/phone-patcher-app.md); those with default generics are from a second build there that was killed twice (the converter's time is its clean second attempt, the compile's the sum of its two parts). Nothing here was measured on a phone: the reference is an emulator on desktop processor cores, and class_factor is a guess. finish copies the APK into Download/K2C_Patcher: 32 s in a run where package and sign took twice their figures here, so 16. The browser stages (web-*, webtools) are from one whole browser build inside the app on the reference device, 2026-12-08, generics full, with the device's factor at 1.18 (the host was under load): the times divided by that factor (cpu), by 1.09 (io) or as they were (fixed); the compile's processor-seconds are its wall time x 3 compilers x 0.9 / 1.18. Their s and cpu_s (default generics) are the earlier shell measurements (docs/patchers/phone-patcher-web.md).",
+ "reference": {
+  "device": "Android 16 emulator, x86_64, 4 GB and 4 cores of a desktop processor, 3 compilers at once, build inside the app, 2026-12-07",
+  "sample_ms": 3882
+ },
+ "class_factor": {
+  "low": 6.0,
+  "mid": 4.0,
+  "high": 2.5
+ },
+ "parallel_efficiency": 0.9,
+ "io_share": 0.5,
+ "stages": {
+  "source": {
+   "s": 1,
+   "kind": "fixed"
+  },
+  "tools": {
+   "s": 20,
+   "kind": "io"
+  },
+  "unity": {
+   "s": 30,
+   "kind": "fixed"
+  },
+  "calibrate": {
+   "s": 12,
+   "kind": "cpu"
+  },
+  "patch": {
+   "s": 10,
+   "kind": "cpu"
+  },
+  "link-managed": {
+   "s": 25,
+   "kind": "cpu"
+  },
+  "convert": {
+   "s": 176,
+   "s_full": 57,
+   "kind": "cpu"
+  },
+  "compile": {
+   "cpu_s": 1272,
+   "cpu_s_full": 732,
+   "kind": "parallel"
+  },
+  "link-native": {
+   "s": 4,
+   "s_full": 2,
+   "kind": "cpu"
+  },
+  "shaders": {
+   "s": 30,
+   "kind": "cpu"
+  },
+  "data": {
+   "s": 2,
+   "kind": "io"
+  },
+  "java": {
+   "s": 5,
+   "kind": "cpu"
+  },
+  "package": {
+   "s": 29,
+   "kind": "io"
+  },
+  "sign": {
+   "s": 52,
+   "kind": "io"
+  },
+  "finish": {
+   "s": 16,
+   "kind": "io"
+  },
+  "webtools": {
+   "s": 8,
+   "kind": "fixed"
+  },
+  "web-patch": {
+   "s": 11,
+   "kind": "cpu"
+  },
+  "web-link-managed": {
+   "s": 23,
+   "kind": "cpu"
+  },
+  "web-convert": {
+   "s": 328,
+   "s_full": 57,
+   "kind": "cpu"
+  },
+  "web-compile": {
+   "cpu_s": 2575,
+   "cpu_s_full": 637,
+   "kind": "parallel"
+  },
+  "web-registration": {
+   "s": 3,
+   "kind": "cpu"
+  },
+  "web-link": {
+   "s": 7,
+   "kind": "cpu"
+  },
+  "web-optimize": {
+   "s": 22,
+   "kind": "io"
+  },
+  "web-framework": {
+   "s": 1,
+   "kind": "io"
+  },
+  "web-data": {
+   "s": 243,
+   "kind": "cpu"
+  },
+  "web-site": {
+   "s": 6,
+   "kind": "io"
+  },
+  "web-bundle": {
+   "s": 30,
+   "kind": "io"
+  }
+ }
+}

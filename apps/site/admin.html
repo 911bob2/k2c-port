@@ -1,0 +1,192 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Users (docs/services/accounts.md, "Pages" and "Admin rules"): for admins only; the API refuses
+     everyone else and answers 409 for what an admin may not do to their own account or to the
+     last enabled admin. No game file is offered here or anywhere else. Script: js/admin-page.js. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<meta name="description" content="The users of this K2C Port server, for its admins.">
+<title>Users - K2C Port</title>
+<link rel="stylesheet" href="design/tokens.css">
+<link rel="stylesheet" href="design/components.css">
+<link rel="stylesheet" href="design/public.css">
+<script type="module" src="js/admin-page.js"></script>
+</head>
+<body class="place">
+<a class="skip plank" href="#main">Skip to the text</a>
+
+<div class="sky">
+  <nav aria-label="Site">
+    <ul class="menu">
+      <li><a class="plank plank--wide" href="./">Home</a></li>
+      <li><a class="plank plank--wide" href="get.html">Patcher</a></li>
+      <li><a class="plank plank--wide" href="play/">Play</a></li>
+      <li><a class="plank plank--wide" href="account.html" aria-current="page">Account</a></li>
+      <li><a class="plank plank--wide" href="self-host.html">Self-host</a></li>
+      <li><a class="plank plank--wide" href="faq.html">FAQ</a></li>
+      <li><a class="plank plank--wide" href="licences.html">Licences</a></li>
+    </ul>
+  </nav>
+
+  <main id="main" class="column" tabindex="-1">
+    <h1 class="title">Users</h1>
+    <noscript><p class="notice notice--failed">This page needs JavaScript, which is off in this browser.</p></noscript>
+    <div id="notices" role="status" tabindex="-1"></div>
+    <p id="not-admin" hidden>Only an admin of this server sees its users. <a href="account.html">Go to the account page</a>.</p>
+
+    <div id="admin" hidden>
+      <section aria-labelledby="registration-title">
+        <h2 id="registration-title">Registration</h2>
+        <p id="registration-state"></p>
+        <div class="actions"><button class="plank" type="button" id="registration-switch" hidden></button></div>
+      </section>
+
+      <section aria-labelledby="list-title">
+        <h2 id="list-title">Accounts</h2>
+        <p class="quiet" id="list-count"></p>
+        <div class="filters">
+          <div class="field">
+            <label for="search">Search by name</label>
+            <input id="search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32">
+          </div>
+          <div class="field">
+            <label for="filter-role">Role</label>
+            <select id="filter-role">
+              <option value="">Every role</option>
+              <option value="admin">Admin</option>
+              <option value="external-user">External user</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="filter-state">State</label>
+            <select id="filter-state">
+              <option value="">Every state</option>
+              <option value="active">Active</option>
+              <option value="waiting">Waiting for a password</option>
+              <option value="disabled">Disabled</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sort">Order</label>
+            <select id="sort">
+              <option value="name">By name</option>
+              <option value="created">Newest first</option>
+              <option value="used">Last used first</option>
+              <option value="saves">Largest saves first</option>
+            </select>
+          </div>
+        </div>
+        <div class="parchment">
+          <table class="ledger ledger--plain ledger--words">
+            <thead>
+              <tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">State</th><th scope="col">Cloud saves</th><th scope="col">Last used</th><th scope="col"><span class="unseen">Action</span></th></tr>
+            </thead>
+            <tbody id="users"></tbody>
+          </table>
+        </div>
+        <p class="quiet" id="list-none" hidden>No account matches.</p>
+        <div class="actions"><button class="plank plank--coin" type="button" id="create">Create an account</button></div>
+      </section>
+
+      <section id="details" aria-labelledby="details-title" tabindex="-1" hidden>
+        <h2 id="details-title"></h2>
+        <div id="details-notices" role="status"></div>
+        <dl class="facts">
+          <dt>Role</dt><dd id="details-role"></dd>
+          <dt>State</dt><dd id="details-state"></dd>
+          <dt>Made</dt><dd id="details-created"></dd>
+          <dt>Password set</dt><dd id="details-password"></dd>
+          <dt>Cloud saves</dt><dd id="details-saves"></dd>
+          <dt>Signed-in browsers</dt><dd id="details-sessions"></dd>
+          <dt>Linked devices</dt><dd id="details-devices"></dd>
+        </dl>
+        <p class="quiet" id="details-self" hidden>This is your own account. Change its password or delete it on the account page.</p>
+        <div class="actions" id="details-actions">
+          <button class="plank" type="button" id="do-reset">Reset the password</button>
+          <button class="plank" type="button" id="do-disable"></button>
+          <button class="plank" type="button" id="do-role"></button>
+          <button class="plank" type="button" id="do-sign-out">Sign out everywhere</button>
+          <button class="plank plank--banner" type="button" id="do-delete">Delete</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div class="ground"></div>
+
+<footer class="water">
+  <p>K2C Port is a fan project, not made or endorsed by Raw Fury, Fury Studios or anyone else behind Kingdom Two Crowns. It ships no game files.</p>
+</footer>
+
+<dialog class="parchment" id="create-dialog" aria-labelledby="create-title">
+  <h2 id="create-title">Create an account</h2>
+  <div id="create-notices" role="status"></div>
+  <form id="create-form" novalidate>
+    <div class="field">
+      <label for="create-name">Name</label>
+      <input id="create-name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" required>
+    </div>
+    <div class="field">
+      <label for="create-role">Role</label>
+      <select id="create-role">
+        <option value="external-user" selected>External user (cloud saves)</option>
+        <option value="admin">Admin (cloud saves and this page)</option>
+      </select>
+    </div>
+    <p class="quiet">You get a link for the new account, shown once. Its owner sets the password with it; you never see or choose one.</p>
+    <div class="actions">
+      <button class="plank" type="button" id="create-cancel">Cancel</button>
+      <button class="plank plank--coin" type="submit">Create</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="parchment" id="link-dialog" aria-labelledby="link-title">
+  <h2 id="link-title"></h2>
+  <p id="link-note"></p>
+  <div class="field">
+    <label for="link-value">One-time link</label>
+    <input id="link-value" readonly spellcheck="false">
+  </div>
+  <div id="link-notices" role="status"></div>
+  <p class="quiet">The link is shown once only. Give it to its owner in a private message; anyone who has it can set the password.</p>
+  <form method="dialog" class="actions">
+    <button class="plank" type="button" id="link-copy">Copy</button>
+    <button class="plank" value="done">Done</button>
+  </form>
+</dialog>
+
+<dialog class="parchment" id="question" aria-labelledby="question-title">
+  <h2 id="question-title"></h2>
+  <p id="question-text"></p>
+  <form method="dialog" class="actions">
+    <button class="plank" value="keep" autofocus>Cancel</button>
+    <button class="plank plank--banner" value="yes" id="question-yes"></button>
+  </form>
+</dialog>
+
+<dialog class="parchment" id="delete-dialog" aria-labelledby="delete-title">
+  <h2 id="delete-title"></h2>
+  <p>The account and every cloud save it holds are deleted at once and cannot be brought back.</p>
+  <div id="delete-notices" role="status"></div>
+  <form id="delete-form" novalidate>
+    <div class="field">
+      <label for="delete-name" id="delete-label"></label>
+      <input id="delete-name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" required>
+    </div>
+    <div class="actions">
+      <button class="plank" type="button" id="delete-cancel">Keep the account</button>
+      <button class="plank plank--banner" type="submit">Delete the account</button>
+    </div>
+  </form>
+</dialog>
+
+</body>
+</html>

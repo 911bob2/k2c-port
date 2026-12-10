@@ -1,0 +1,29 @@
+{
+  // SPDX-License-Identifier: AGPL-3.0-or-later
+  // Android touch input: the biome, difficulty and monarch select's touch layout and the
+  // campaign slots' swipe, which the desktop build switches off, and touch prompts that stay
+  // when the Android back key is used, and no store promotions of other games in the menu on
+  // Android (see docs/port/android-input.md).
+  // The touch hooks do nothing unless the game runs on Android with a touch screen or in a phone
+  // browser (K2C.Mod.Android.TouchInput.Active); the promotion switch keeps its original answer
+  // (true) everywhere but Android and the browser.
+  "mod_assembly": "K2C.Mod.dll",
+  "patches": [
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "BiomeSelect", "method": "SetUpInput",
+      "hook": "K2C.Mod.Android.TouchHooks::BiomeSelect_SetUpInput" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "BiomeSelect", "method": "SetControlScheme",
+      "hook": "K2C.Mod.Android.TouchHooks::BiomeSelect_SetControlScheme" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "BiomeSelect", "method": "SetSelectBiomeButtonActive",
+      "hook": "K2C.Mod.Android.TouchHooks::BiomeSelect_SetSelectBiomeButtonActive" },
+    { "op": "replace", "assembly": "Assembly-CSharp.dll", "type": "BiomeSelect", "method": "OnValueChanged",
+      "hook": "K2C.Mod.Android.TouchHooks::BiomeSelect_OnValueChanged" },
+    { "op": "replace", "assembly": "Assembly-CSharp.dll", "type": "BiomeSelect", "method": "OnEndDrag",
+      "hook": "K2C.Mod.Android.TouchHooks::BiomeSelect_OnEndDrag" },
+    { "op": "replace", "assembly": "Assembly-CSharp.dll", "type": "UI.ManualScrollRect", "method": "OnEndDrag",
+      "hook": "K2C.Mod.Android.TouchHooks::ManualScrollRect_OnEndDrag" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Language", "method": "CheckLastControllerInput",
+      "hook": "K2C.Mod.Android.TouchHooks::Language_CheckLastControllerInput" },
+    { "op": "replace", "assembly": "Assembly-CSharp.dll", "type": "PromoManager", "method": "get_AreNonDlcAllowed",
+      "hook": "K2C.Mod.Android.AndroidMenu::PromoManager_AreNonDlcAllowed" }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "note": "Device classes of the patcher. RAM is what the device reports (a '4 GB' phone reports about 3.7 GiB). Read by the app (DeviceCheck.java) and by k2c/patcherapp.py; the two are checked against each other by tests/unit/test_patcherapp.py. Jobs: one compiler needs about 0.11 GiB (median) to 0.22 GiB (99 of 100 files) on this game's code, and the driver holds a file back while the running compilers' estimated need is over the budget; 0.35 GiB a job leaves room for that. The reserve covers Android itself. Measured on emulator profiles (docs/patchers/phone-patcher-build.md), not yet on phones.",
+  "reserve_gib": 2.5,
+  "job_memory_gib": 0.35,
+  "classes": [
+    {
+      "id": "low",
+      "title": "low-end",
+      "max_ram_gib": 4.5,
+      "max_jobs": 3,
+      "disk_backed_heap": true,
+      "convert_heap_mb": 1024,
+      "warn": true
+    },
+    {
+      "id": "mid",
+      "title": "mid-range",
+      "max_ram_gib": 8.5,
+      "max_jobs": 6,
+      "disk_backed_heap": false,
+      "convert_heap_mb": 2048,
+      "warn": false
+    },
+    {
+      "id": "high",
+      "title": "high-end",
+      "max_ram_gib": null,
+      "max_jobs": 8,
+      "disk_backed_heap": false,
+      "convert_heap_mb": 4096,
+      "warn": false
+    }
+  ],
+  "required_free_gib": {
+    "android": 14,
+    "web": 10,
+    "both": 15
+  }
+}

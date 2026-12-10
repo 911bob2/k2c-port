@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "note": "A stage list for testing the '@phonebuild:<stage>' and '@phoneweb:<stage>' command types: 'python -m k2c.phonebuild (or k2c.phoneweb) stage <stage> --config <file>' under the bundled Python. With the test switch phonebuild_fake=1 the stand-ins of the tool bundle answer (k2c.phonebuild: patch, convert, compile, package; k2c.phoneweb: patch, compile, bundle). Chosen with the intent extra pipeline=phonebuild-test (test build only). '@builtin:tools' unpacks the tool bundle first.",
+  "stages": [
+    {
+      "id": "source",
+      "title": "Get your copy of the game",
+      "weight": 2,
+      "resumable": true,
+      "targets": [
+        "android",
+        "web"
+      ],
+      "needs": [],
+      "command": [
+        "@builtin:source"
+      ]
+    },
+    {
+      "id": "tools",
+      "title": "Unpack the build tools",
+      "weight": 2,
+      "resumable": false,
+      "targets": [
+        "android",
+        "web"
+      ],
+      "needs": [],
+      "command": [
+        "@builtin:tools"
+      ]
+    },
+    {
+      "id": "patch",
+      "title": "Add the mod to the game's code",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "source",
+        "tools"
+      ],
+      "command": [
+        "@phonebuild:patch"
+      ]
+    },
+    {
+      "id": "convert",
+      "title": "Turn the game's code into C++",
+      "weight": 2,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "patch"
+      ],
+      "command": [
+        "@phonebuild:convert"
+      ]
+    },
+    {
+      "id": "compile",
+      "title": "Compile for this phone",
+      "weight": 6,
+      "resumable": true,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "convert"
+      ],
+      "command": [
+        "@phonebuild:compile"
+      ]
+    },
+    {
+      "id": "package",
+      "title": "Pack the APK",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "android"
+      ],
+      "needs": [
+        "compile"
+      ],
+      "command": [
+        "@phonebuild:package"
+      ]
+    },
+    {
+      "id": "web-patch",
+      "title": "Add the mod to the game's code (browser)",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "source",
+        "tools"
+      ],
+      "command": [
+        "@phoneweb:patch"
+      ]
+    },
+    {
+      "id": "web-compile",
+      "title": "Compile for the browser",
+      "weight": 6,
+      "resumable": true,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-patch"
+      ],
+      "command": [
+        "@phoneweb:compile"
+      ]
+    },
+    {
+      "id": "web-bundle",
+      "title": "Write the browser file",
+      "weight": 1,
+      "resumable": false,
+      "targets": [
+        "web"
+      ],
+      "needs": [
+        "web-compile"
+      ],
+      "command": [
+        "@phoneweb:bundle"
+      ]
+    }
+  ]
+}

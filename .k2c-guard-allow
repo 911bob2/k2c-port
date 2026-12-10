@@ -1,0 +1,54 @@
+# Exceptions to the commit guard (python -m k2c guard): "sha256  path", one per line, the
+# hash taken of the file with Unix line ends. The hash pins the content: once the file changes,
+# it is checked again. Every entry says why it is here.
+
+# Metal programs written for the shader tests, in the dialect of Unity's shader compiler. The
+# declarations that dialect prescribes are the same in every shader it ever produced, the
+# game's included, so the similarity check counts them as text taken from the game. The lines
+# that make up the programs themselves are not found there.
+21fee1498b883a870beb7ac7114feef50930661ff22a6c1d7141c3f60ba7e9c6  tests/unit/test_shader_samples.py
+
+# The game's launcher icon layers (port/android-shell/res/mipmap-xxxhdpi): original artwork made
+# by this project's scripts in design/icons/src (the chosen "Peeking Out" design, rendered at
+# 432 px, the xxxhdpi size of a 108 dp adaptive-icon layer). Not taken from the game.
+# Background layer:
+046aa62999e9a5894d1d94812e59eae2738981e7960b80731520da8e6a5087b9  port/android-shell/res/mipmap-xxxhdpi/app_icon_background.png
+# Foreground layer (same artwork, made by design/icons/src):
+0e5aac402fd6ae1de6473f3bc0ebb18a4996176686106e96bef1ec78100ce05d  port/android-shell/res/mipmap-xxxhdpi/app_icon_foreground.png
+# Monochrome (themed icon) layer (same artwork, made by design/icons/src):
+6b51a47c5f3c36b3725e62747e718169bdf0cd3d01451bde7c74a777598df897  port/android-shell/res/mipmap-xxxhdpi/app_icon_monochrome.png
+
+# The patcher app's launcher icon: the three layers of an adaptive icon (background, foreground,
+# monochrome) at Android's five densities, scaled from the chosen design (design/icons/chosen/)
+# (design/icons/chosen/). Our own drawing, nothing of the game. Android reads launcher icons as
+# image resources, so they cannot be made at build time from text.
+# The patcher's launcher icon, background layer at hdpi: our own drawing, nothing of the game.
+2c2b9581eca42f7a82eccfe00527272ef141b1c7e193c66a85064b74b258b042  apps/android-patcher/app/src/main/res/mipmap-hdpi/ic_launcher_background.png
+# The patcher's launcher icon, foreground layer at hdpi: our own drawing, nothing of the game.
+b89572cbe2917f6259b3eb0b24bcac4e49abaa7ffc7c310b41a5e3212cd1735a  apps/android-patcher/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png
+# The patcher's launcher icon, monochrome layer at hdpi: our own drawing, nothing of the game.
+a687187edad4579b74fb4d4fe7c0475c930052094e5eb99d32091617fdc1b6df  apps/android-patcher/app/src/main/res/mipmap-hdpi/ic_launcher_monochrome.png
+# The patcher's launcher icon, background layer at mdpi: our own drawing, nothing of the game.
+a2739ef7721c2c1e26f0dc2faa214c0563e5710385dc3d1f59ec5e9d6d54937a  apps/android-patcher/app/src/main/res/mipmap-mdpi/ic_launcher_background.png
+# The patcher's launcher icon, foreground layer at mdpi: our own drawing, nothing of the game.
+f6a88eec03283f13df375eca5914105ad004267ecef17020f229316b6745b2f2  apps/android-patcher/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png
+# The patcher's launcher icon, monochrome layer at mdpi: our own drawing, nothing of the game.
+208b65ad6842d01dc4b45156d16bfecfc2b56fb48e7bc7bda14502ed9d63f84b  apps/android-patcher/app/src/main/res/mipmap-mdpi/ic_launcher_monochrome.png
+# The patcher's launcher icon, background layer at xhdpi: our own drawing, nothing of the game.
+45a082144bda9d24ba85d247419027f6b4c46b62f4caa04888bdddd1ebf41a5a  apps/android-patcher/app/src/main/res/mipmap-xhdpi/ic_launcher_background.png
+# The patcher's launcher icon, foreground layer at xhdpi: our own drawing, nothing of the game.
+2f0a3b0a555b674868f0c60f6d5157c1d3cf490f3f73e4067254902125f06257  apps/android-patcher/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png
+# The patcher's launcher icon, monochrome layer at xhdpi: our own drawing, nothing of the game.
+4885310eeab4388aeb7b858bdb4d8536e33cdf0bee07864caf908cecce68c7c5  apps/android-patcher/app/src/main/res/mipmap-xhdpi/ic_launcher_monochrome.png
+# The patcher's launcher icon, background layer at xxhdpi: our own drawing, nothing of the game.
+dabf234765875336029bd631cb55a44c81a853eb234dd03a3bcab1b95254f836  apps/android-patcher/app/src/main/res/mipmap-xxhdpi/ic_launcher_background.png
+# The patcher's launcher icon, foreground layer at xxhdpi: our own drawing, nothing of the game.
+a5eeafb3f3dafbb67db47acb047e5e190f1621a143ef49f69bee0f359cce58a1  apps/android-patcher/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png
+# The patcher's launcher icon, monochrome layer at xxhdpi: our own drawing, nothing of the game.
+cc65803a68bf7112f6ed685f8e60ffc9d6d2cb5fbf74ca9edc6fe62493791a78  apps/android-patcher/app/src/main/res/mipmap-xxhdpi/ic_launcher_monochrome.png
+# The patcher's launcher icon, background layer at xxxhdpi: our own drawing, nothing of the game.
+c8d97399a18ee2d65c8ad997b7d92bac16a7396b19095e0293a308b8619ef849  apps/android-patcher/app/src/main/res/mipmap-xxxhdpi/ic_launcher_background.png
+# The patcher's launcher icon, foreground layer at xxxhdpi: our own drawing, nothing of the game.
+4dca914874402ad70af23cf9e59bc18b8e73b05a5ae718689da9946eb02890dd  apps/android-patcher/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png
+# The patcher's launcher icon, monochrome layer at xxxhdpi: our own drawing, nothing of the game.
+4e248d07e6c10b37a88799bd1209b18594c634750940c6b17126157ac9327973  apps/android-patcher/app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png

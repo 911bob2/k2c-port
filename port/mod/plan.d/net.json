@@ -1,0 +1,39 @@
+{
+  // SPDX-License-Identifier: AGPL-3.0-or-later
+  // Online co-op through the K2C relay (docs/port/multiplayer.md). Applied after port/mod/plan.json.
+  // Hosting needs no patch of its own: the game's hosting routine calls
+  // SteamPlatformManager.CreateLobby, which port/mod/plan.json already routes to SteamHooks.CreateLobby;
+  // that hook hands the call to K2C.Mod.Net.NetHooks.CreateLobby.
+  "mod_assembly": "K2C.Mod.dll",
+  "patches": [
+    // The join flow's connect step: our marker address gets the relay connection.
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "NetworkBigBoss", "method": "ConnectToIP",
+      "params": ["System.String"],
+      "hook": "K2C.Mod.Net.NetHooks::ConnectToIP" },
+    // The host's platform allow-list: PC and Android players may play together.
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "NetworkBigBoss", "method": "AllowedMultiplayerPlatform",
+      "hook": "K2C.Mod.Net.NetHooks::AllowedMultiplayerPlatform" },
+    // The pause menu's network panel (set up by K2C.Mod.Net.Ui.NetPanel): its connect button takes
+    // a join code or a relay address instead of an IP address ...
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Menu", "method": "OnButtonDirectConnect",
+      "hook": "K2C.Mod.Net.NetHooks::DirectConnect" },
+    // ... and switching "allow joining" off, or the disconnect button, ends the relay session
+    // as requested (the game's own handlers still run).
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Menu", "method": "OnToggleNetworkingAllowed",
+      "params": ["System.Boolean"],
+      "hook": "K2C.Mod.Net.NetHooks::ToggleNetworkingAllowed" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Menu", "method": "OnButtonDisconnect",
+      "hook": "K2C.Mod.Net.NetHooks::Disconnect" },
+    // A watcher (a third participant) does not take over player two when the host places it.
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Kingdom", "method": "RecvSpawnP2",
+      "hook": "K2C.Mod.Net.NetHooks::RecvSpawnP2" },
+    // On a watcher, synchronised objects are despawned only by the stream (docs/port/multiplayer.md, "Watching").
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Pool", "method": "FastDespawn",
+      "hook": "K2C.Mod.Net.NetHooks::FastDespawn" },
+    // The join flow's fixed 60 s wait for the host's catch-up becomes a wait on progress in relay
+    // sessions, so a slow host does not make the client give up (docs/port/multiplayer.md, "Slow games").
+    // All other real-time waits pass through unchanged.
+    { "op": "redirect_call", "assembly": "Assembly-CSharp.dll", "target": "Coatsink.Common.Wait/IFor::RealSeconds",
+      "hook": "K2C.Mod.Net.NetHooks::RealSeconds" }
+  ]
+}

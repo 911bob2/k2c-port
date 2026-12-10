@@ -1,0 +1,14 @@
+{
+  // SPDX-License-Identifier: AGPL-3.0-or-later
+  // Menu entries that lead nowhere in the port (it answers every PlayFab request itself and has
+  // no store): the cloud-save login (button and popup) is not offered, and the DLC promotion does
+  // not open by itself. Both through the game's own "should I show this" state, on every
+  // platform; nothing about DLC ownership changes (docs/port/patches.md, "Online services").
+  "mod_assembly": "K2C.Mod.dll",
+  "patches": [
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Menu", "method": "UpdateMenuStatus",
+      "hook": "K2C.Mod.Hooks.OfflineMenuHooks::Menu_UpdateMenuStatus" },
+    { "op": "prefix", "assembly": "Assembly-CSharp.dll", "type": "Game", "method": "StartTime",
+      "hook": "K2C.Mod.Hooks.OfflineMenuHooks::Game_StartTime" }
+  ]
+}

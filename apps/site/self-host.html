@@ -1,0 +1,124 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Running your own relay and site. The full instructions live in the source repository under
+     docs/services/ and services/relay/README.md; this page names them by path and keeps to what
+     a self-hoster needs first. Content-Security-Policy: as on index.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:,">
+<meta name="description" content="Run your own K2C Port relay and website with Docker, and point the patcher at it.">
+<title>Self-host - K2C Port</title>
+<link rel="stylesheet" href="design/tokens.css">
+<link rel="stylesheet" href="design/components.css">
+<link rel="stylesheet" href="design/public.css">
+</head>
+<body class="place">
+<a class="skip plank" href="#main">Skip to the text</a>
+
+<div class="sky">
+  <nav aria-label="Site">
+    <ul class="menu">
+      <li><a class="plank plank--wide" href="./">Home</a></li>
+      <li><a class="plank plank--wide" href="get.html">Patcher</a></li>
+      <li><a class="plank plank--wide" href="play/">Play</a></li>
+      <li><a class="plank plank--wide" href="account.html">Account</a></li>
+      <li><a class="plank plank--wide" href="self-host.html" aria-current="page">Self-host</a></li>
+      <li><a class="plank plank--wide" href="faq.html">FAQ</a></li>
+      <li><a class="plank plank--wide" href="licences.html">Licences</a></li>
+    </ul>
+  </nav>
+
+  <main id="main" class="column" tabindex="-1">
+    <h1 class="title">Run your own server</h1>
+    <p>Online games meet on a relay: a small server that passes the game's messages between the players who share a join code. Out of the box it keeps no accounts and stores nothing. You can run one for yourself and your friends, and serve this website and your own release.json from it.</p>
+
+    <section aria-labelledby="need">
+      <h2 id="need">What you need</h2>
+      <ul>
+        <li>A Linux server with Docker and Docker Compose. The compose file gives the relay at most 1 CPU core and 512 MB of memory.</li>
+        <li>A domain name and a reverse proxy with a TLS certificate in front of the relay, for example Nginx Proxy Manager. Games and browsers connect with <code>wss://</code> only.</li>
+        <li>Optional: UDP port 3478 open for the STUN server, which lets players connect to each other directly. Without it, games go through the relay.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="run">
+      <h2 id="run">Start the relay</h2>
+      <p>From a copy of the <a href="https://github.com/911bob2/k2c-port">source repository</a>:</p>
+<pre class="command"><code>cd services/relay
+docker compose up -d --build
+curl http://127.0.0.1:8080/healthz</code></pre>
+      <p>The last command answers with <code>"service":"k2c-relay"</code> and the version. The compose file publishes port 8080 on 127.0.0.1 only, for the proxy.</p>
+      <p>In the proxy, forward your host name to port 8080 with WebSocket support on and buffering off. Block <code>/metrics</code> if you turn metrics on.</p>
+    </section>
+
+    <section aria-labelledby="settings">
+      <h2 id="settings">Settings that matter</h2>
+      <p>Set them in a <code>.env</code> file beside <code>docker-compose.yml</code>. The others have working defaults.</p>
+      <div class="parchment">
+        <table class="ledger ledger--plain">
+          <thead><tr><th scope="col">Variable</th><th scope="col">What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>K2C_RELAY_TRUST_PROXY</code></td><td><code>1</code> behind a proxy, <code>0</code> without one. The relay does not start until it is set.</td></tr>
+            <tr><td><code>K2C_RELAY_TRUSTED_PROXIES</code></td><td>The proxy's address or container name. Limits per address count the player's address, which only this proxy may report.</td></tr>
+            <tr><td><code>K2C_RELAY_KEY</code></td><td>Closes the server: every game must carry this key. 16 to 128 characters, without <code>@</code>, <code>/</code> or <code>:</code>. Empty means open to anyone.</td></tr>
+            <tr><td><code>K2C_RELAY_STUN</code></td><td>Your STUN server, such as <code>stun:relay.example.org:3478</code>, announced to games for direct connections.</td></tr>
+            <tr><td><code>K2C_RELAY_ALLOWED_ORIGINS</code></td><td>Web pages that may open games on your relay. Keep the official play page so browser players can use it; add your own if you serve one.</td></tr>
+            <tr><td><code>K2C_RELAY_WEB_ROOT</code></td><td>A folder served at <code>/</code>: a copy of this website, or a folder that holds only your release.json.</td></tr>
+            <tr><td><code>K2C_RELAY_PLAY_HOST</code></td><td>A second host name for the Play page, such as <code>play.relay.example.org</code>. Browser files then run apart from the rest of the website. Add it to <code>K2C_RELAY_ALLOWED_ORIGINS</code> too.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="site">
+      <h2 id="site">Serve this website</h2>
+      <p>The relay's image already serves this website. For a folder of your own, run <code>python -m k2c sitebuild &lt;folder&gt;</code> in the repository: it copies <code>apps/site/</code> and the game page the Play page needs, nothing else. Point <code>K2C_RELAY_WEB_ROOT</code> at that folder. On another web server, send the headers listed in <code>docs/services/relay.md</code> under "Headers by path": the Play page needs its own policy.</p>
+      <p>Your own release.json in that folder tells the phone patcher and games built for your server which patch is current. Its format is in <code>docs/patchers/patcher-versions.md</code>.</p>
+    </section>
+
+    <section aria-labelledby="accounts">
+      <h2 id="accounts">Optional accounts for cloud saves</h2>
+      <p>Your server can also keep accounts, for one thing only: cloud saves, so a player's kingdoms follow them between phone and browser. Nobody needs an account to play, to download or to use the relay, and no game files are served to anyone. Accounts stay off until you give the server a data folder.</p>
+      <ol>
+        <li>In <code>.env</code>, set <code>K2C_RELAY_ORIGIN</code> to your site's address, such as <code>https://relay.example.org</code>. Add <code>K2C_RELAY_REGISTRATION=closed</code> if only admins should create accounts.</li>
+        <li>Start with the accounts file as well, which adds the data volume:</li>
+      </ol>
+<pre class="command"><code>docker compose -f docker-compose.yml -f docker-compose.accounts.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.accounts.yml exec relay /relay account bootstrap NAME</code></pre>
+      <p>The second command makes the first admin and prints a one-time link to set its password; there is no default account or password. Admins see the Users page: they can search users, create them, send a password reset link, disable, change roles, sign them out and delete them. Everything the server stores is listed in <code>docs/services/accounts.md</code>.</p>
+      <p>The Play page can stay on the same host name. The sign-in cookie is only sent to the account API, and it works only together with a key that the Play page never holds, so a browser file cannot use a player's account. What is left open, such as a fake sign-in form drawn by a hostile browser file, is described in that file too; giving the Play page its own host name (<code>K2C_RELAY_PLAY_HOST</code>) closes most of it.</p>
+    </section>
+
+    <section aria-labelledby="patcher">
+      <h2 id="patcher">Point the patcher at it</h2>
+      <p>In step 4, Server, type your host name, for example <code>relay.example.org</code>. With a key, type it in front: <code>KEY@relay.example.org</code>. Check asks your server and shows whether it answers. Games built with that address use your server.</p>
+      <p>A game that is already built can use your server too: type the address in the game's network panel and press Connect.</p>
+    </section>
+
+    <section aria-labelledby="test">
+      <h2 id="test">Check it from outside</h2>
+      <p>From another network, with Python and Go installed:</p>
+<pre class="command"><code>python -m k2c relaycheck wss://relay.example.org</code></pre>
+      <p>It asks the health address, opens a room, waits longer than a proxy's usual 60 s timeout, then joins two clients and checks that every message arrives in order.</p>
+    </section>
+
+    <section aria-labelledby="more">
+      <h2 id="more">More detail</h2>
+      <p>In the source repository: <code>docs/services/</code> for running the relay and the site, <code>services/relay/README.md</code> for every setting, and <code>services/stun/README.md</code> for the STUN server.</p>
+    </section>
+  </main>
+</div>
+
+<div class="ground"></div>
+
+<footer class="water">
+  <p>K2C Port is a fan project, not made or endorsed by Raw Fury, Fury Studios or anyone else behind Kingdom Two Crowns. It ships no game files.</p>
+</footer>
+
+</body>
+</html>

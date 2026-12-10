@@ -1,0 +1,11 @@
+# Python packages the data conversion needs. `python -m k2c build` installs them into a private
+# environment in the per-user k2c folder on first use.
+UnityPy==1.25.4
+lz4==4.4.5
+texture2ddecoder==1.0.6
+astc-encoder-py==0.1.12
+pillow==13.0.0
+# The test tooling's record of what the PC was busy with during a timing measurement (k2c/hostload.py).
+psutil==7.2.2
+# Signing and checking patch bundles (k2c/patchbundle.py).
+cryptography==49.0.0

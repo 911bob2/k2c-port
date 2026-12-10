@@ -1,0 +1,29 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  Stand-alone tests of the automation channel's gate, socket server and browser dial-out
+  transport (on a fake socket). The sources are the mod's own files, compiled here without
+  Unity or the game. Run through
+  tests/unit/test_automation_server.py.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- SHA256Managed: the mod names the class directly so that a stripped build keeps it. -->
+    <NoWarn>$(NoWarn);SYSLIB0021</NoWarn>
+    <AssemblyName>K2C.Automation.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Automation\Gate.cs" Link="Mod\Gate.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Automation\Server.cs" Link="Mod\Server.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Automation\Transport.cs" Link="Mod\Transport.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Automation\DialTransport.cs" Link="Mod\DialTransport.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Net\PolledSocket.cs" Link="Mod\PolledSocket.cs" />
+    <Compile Include="..\net\FakeSocket.cs" Link="FakeSocket.cs" />
+  </ItemGroup>
+</Project>

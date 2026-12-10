@@ -1,0 +1,152 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/*
+ * The public site's own rules, on top of tokens.css and components.css (docs/services/design-system.md).
+ *
+ * Why a third file: tokens.css and components.css are copied word for word into the browser
+ * player's style sheet (port/web-shell/page/k2c-page.css, checked by tests/unit/test_web_page_files.py),
+ * so what only these pages need lives here: the day theme for "prefers-color-scheme: light", the
+ * skip link, steps, commands and the download blocks. Colours are tokens here too; a page never
+ * writes one.
+ */
+
+:root {
+  --sky-link: var(--coin);          /* a link standing on the sky or the water */
+  --focus: var(--coin);             /* the focus ring on the sky */
+  --bone-on-dark: var(--bone);      /* text on the notice's dark strip and on banner red */
+  --face-code: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace; /* the system's own; nothing fetched */
+  color-scheme: dark;
+}
+
+/* The day: the same place with a pale sky and dark words. Wood, parchment and gold stay as
+   they are; they are materials, not light. Contrast (WCAG) against the paler and the darker end
+   of each background: text 14.7 / 10.9, quiet text 8.7 / 6.4, links 7.5 / 5.6 on the sky and
+   6.0 / 4.6 on the water, failure text 7.4 / 5.5, focus ring 6.4 / 3.9. */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --sky-high: #b7d2db;
+    --sky-low: #e6efef;
+    --water: #abc5cc;
+    --water-near: #c6d9de;
+    --shimmer: #f4f9fa;
+    --bone-on-dark: #ece6da;
+    --bone: #1f1a17;
+    --bone-dim: #34444a;
+    --banner-pale: #8a2a1c;
+    --sky-link: #6e3f0e;
+    --focus: #7a4a00;
+  }
+  /* No stars by day. */
+  .sky::before { display: none; }
+}
+
+.notice, .plank--banner { color: var(--bone-on-dark); }
+a { color: var(--sky-link); }
+:focus-visible { outline-color: var(--focus); }
+.parchment :focus-visible { outline-color: var(--ink); }
+
+/* ---- the frame of every page ------------------------------------------------------------ */
+
+/* The first thing a keyboard reaches: jumps over the menu. Out of sight until focused. */
+.skip {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  transform: translateY(-200%);
+}
+.skip:focus { transform: none; }
+
+.column { min-width: 0; max-width: 46rem; }
+.column > .title { margin-top: 0; }
+.lead { font-size: var(--text-large); line-height: 1.4; }
+h3 { margin: var(--space-6) 0 var(--space-2); font: 600 var(--text)/1.3 var(--face-text); }
+ul, ol { max-width: var(--measure); margin: 0 0 var(--space-4); padding-left: var(--space-6); }
+li { margin-bottom: var(--space-2); }
+li > p { margin-bottom: var(--space-1); }
+
+/* ---- code and commands ------------------------------------------------------------------- */
+
+code { font: 400 0.95em/1 var(--face-code); overflow-wrap: anywhere; }
+/* A command to copy: on parchment, because it is read and typed. Long lines scroll inside it. */
+pre.command {
+  max-width: var(--measure);
+  margin: 10px 10px var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  overflow-x: auto;
+  background: var(--parchment);
+  color: var(--ink);
+  font: 400 var(--text-small)/1.5 var(--face-code);
+  box-shadow: inset 0 0 0 2px var(--parchment-shade), 0 0 0 2px var(--outline), 0 0 0 8px var(--plank-dark),
+    0 0 0 10px var(--outline);
+}
+pre.command code { font: inherit; overflow-wrap: normal; }
+
+/* ---- the five steps ---------------------------------------------------------------------- */
+
+ol.steps { list-style: none; padding: 0; counter-reset: step; }
+ol.steps > li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0 var(--space-3);
+  margin-bottom: var(--space-4);
+}
+ol.steps > li::before {
+  content: counter(step);
+  grid-row: 1 / span 2;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--plaque);
+  color: var(--outline);
+  font: 700 1.25rem/1 var(--face-plank);
+  box-shadow: inset 2px 2px 0 var(--plaque-light), inset -2px -2px 0 var(--plaque-dark), 0 0 0 2px var(--outline);
+}
+ol.steps h3 { margin: 0 0 var(--space-1); }
+ol.steps p { margin: 0; }
+
+/* ---- a download: what it is, its figures, the button ------------------------------------ */
+
+.download { margin: var(--space-8) 0; }
+.download .parchment { max-width: var(--measure); }
+.download .facts { margin: 0; }
+.download .parchment p { margin: 0; }
+.download .parchment .facts + p { margin-top: var(--space-4); }
+/* A plank's underside is 6 px below its box; what follows keeps clear of it. */
+.download .actions { margin-bottom: var(--space-8); }
+
+/* ---- accounts (optional, docs/services/accounts.md) -------------------------------------- */
+
+/* A choice from a list (a role, a filter) looks like a typed field. */
+.field select {
+  min-height: var(--target);
+  padding: 0 var(--space-3);
+  border: 0;
+  font: 400 var(--text)/1 var(--face-text);
+  color: var(--ink);
+  background: var(--parchment);
+  box-shadow: inset 2px 2px 0 var(--parchment-shade), 0 0 0 2px var(--outline);
+}
+.field select:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+/* Fields side by side (search and filters above the Users ledger), wrapping on a narrow screen. */
+.filters { display: flex; flex-wrap: wrap; gap: 0 var(--space-6); align-items: end; }
+.filters .field { flex: 1 1 12rem; }
+/* A section that opens one row's details keeps clear of the ledger's frame above it. */
+.parchment + .actions, .parchment + section { margin-top: var(--space-6); }
+
+/* A ledger of third-party software: names can be long module paths. */
+.ledger td { overflow-wrap: anywhere; }
+/* A ledger of accounts, devices and browsers: short words, broken between words only. */
+.ledger--words td { overflow-wrap: break-word; }
+/* A setting's name is read whole: it fits a 360 px screen on one line. */
+.ledger td:first-child > code:only-child { white-space: nowrap; }
+
+@media (max-width: 46rem) {
+  .column { max-width: none; }
+  .lead { font-size: var(--text); }
+  .facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .facts dd { margin-bottom: var(--space-2); }
+  pre.command { margin-left: 10px; margin-right: 10px; }
+}

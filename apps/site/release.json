@@ -1,0 +1,37 @@
+{
+  "about": "SAMPLE. Placeholder values only: no patcher has been released yet. Replace this file with the real one at release (python -m k2c.patchbundle make writes it) and remove \"sample\". Format: docs/patchers/patcher-versions.md, \"The release file\"; read by apps/site/js/get.js, by the phone patcher and by the game. Unknown members are ignored.",
+  "sample": true,
+  "patcher": {
+    "version": "1.0.0",
+    "page": "https://example.org/k2c/releases/patcher-1.0.0",
+    "android": {
+      "version": "1.0.0",
+      "file": "k2c-patcher-1.0.0.apk",
+      "url": "https://example.org/k2c/releases/download/patcher-1.0.0/k2c-patcher-1.0.0.apk",
+      "bytes": 104857600,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "pc": {
+      "version": "1.0.0",
+      "file": "k2c-patcher-1.0.0-windows-x64.zip",
+      "url": "https://example.org/k2c/releases/download/patcher-1.0.0/k2c-patcher-1.0.0-windows-x64.zip",
+      "bytes": 60817408,
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    }
+  },
+  "games": {
+    "2.5.0": {
+      "patch": "0.1.0",
+      "protocol": 1,
+      "min_patcher": "1.0.0",
+      "note": "First release.",
+      "bundle": {
+        "url": "https://example.org/k2c/releases/download/patch-0.1.0/k2c-patch-2.5.0-0.1.0.zip",
+        "bytes": 4194304,
+        "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "signature": "U0FNUExFIC0gbm90IGEgc2lnbmF0dXJl",
+        "key_id": "3333333333333333333333333333333333333333333333333333333333333333"
+      }
+    }
+  }
+}

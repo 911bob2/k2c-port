@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- HTTP through Android's own stack (UnityWebRequest on Android, which the patch notice uses
+     to read the release file once a day, and the optional cloud saves' HttpURLConnection,
+     docs/port/cloud-saves.md) goes over https with the system's trust store only.
+     Clear text is allowed to one address: 127.0.0.1, a server on the PC reached through
+     `adb reverse` in the automated tests. The game's own relay socket (Mono, native sockets) is
+     not governed by this file. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

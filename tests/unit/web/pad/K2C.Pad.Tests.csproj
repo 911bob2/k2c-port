@@ -1,0 +1,22 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  Stand-alone tests of the browser gamepad's game-independent rules
+  (port/mod/K2C.Mod/Browser/WebGamepadRules.cs: pad families, dead zones, slots that come and go),
+  compiled here without Unity, Rewired or the game. Run through tests/unit/test_web_pad.py.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>K2C.Pad.Tests</AssemblyName>
+    <DefineConstants>$(DefineConstants);K2C_PAD_TESTS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\..\port\mod\K2C.Mod\Browser\WebGamepadRules.cs" Link="Mod\WebGamepadRules.cs" />
+  </ItemGroup>
+</Project>
