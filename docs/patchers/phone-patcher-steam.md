@@ -6,7 +6,8 @@ download of the game's macOS depot into the app's private storage. This page say
 works, what is kept and what is not, what was tested and how, and what only someone with a Steam
 account can test.
 
-Nothing here was tested with a real account. See "What must be tested by hand".
+The sign-in was tested with a real Steam account on a real phone (2026-12-10), following "What must
+be tested by hand". The automated tests use a made-up Steam.
 
 ## The library
 

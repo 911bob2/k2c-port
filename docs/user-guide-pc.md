@@ -12,8 +12,8 @@ phone app, one screen each.
 
 **Not tested yet:** the PC patcher on a clean PC (a whole build from its window was tested on
 one PC only), the Linux patcher on a desktop Linux (it was built and tested in WSL 2
-only, and does not make the browser file yet), macOS (not built), Windows SmartScreen and
-antivirus programs, and the APK on a real phone (it was tested on an Android emulator).
+only, and does not make the browser file yet), macOS (not built), Windows SmartScreen
+and antivirus programs.
 
 ## What you need
 

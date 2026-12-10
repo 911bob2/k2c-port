@@ -8,9 +8,9 @@ words in **bold** are what the app shows.
      (14 GB, build times, the signing key), docs/patchers/phone-patcher-build.md (storage),
      docs/patchers/phone-patcher-steam.md (sign-in), apps/site/get.html (allowing installs). -->
 
-**Not tested yet:** every build so far ran on an Android emulator on a PC. No build has run on a
-real phone, and no one has signed in with a real Steam account in the app. Times on phones are
-unknown.
+The app has built and installed the game on a real phone, and its Steam sign-in has been used with
+a real Steam account. Build times depend on the phone; a fast phone took about 6 minutes, a 4 GB
+phone can take several hours.
 
 ## What you need
 

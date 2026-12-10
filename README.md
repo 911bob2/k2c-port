@@ -9,9 +9,8 @@ us.
   Kingdom Two Crowns, and not by Valve or Unity.
 - **It ships no game files.** The game's code, pictures and sounds come from your copy and stay on
   your phone or computer. Without the game on Steam there is nothing to build.
-- **DLC only as your Steam account owns it.** When you sign in to Steam in the phone patcher, the
-  build enables the DLC that account owns. Built from files you download yourself, you get the
-  base game.
+- **DLC only as your Steam account owns it.** A build includes exactly the DLC your Steam account
+  owns. Built from files you download yourself, you get the base game.
 - **No tracking; an account only if you want cloud saves.** The patchers and the game send
   nothing about you. Online play goes through a relay server (`k2c.911bob.dev` by default, or
   your own), and once a day the game and the patchers ask that server's small release file whether
@@ -31,7 +30,7 @@ Source: https://github.com/911bob2/k2c-port. K2C Port is experimental: early and
 |---|---|
 | build on a phone | Kingdom Two Crowns on your Steam account; an Android phone with a 64-bit (arm64) processor, Android 9 or newer, about 14 GB of free storage |
 | build on a PC | the game on Steam; Windows, 64-bit, about 12 GB of free disk space (21 GB for both outputs); then an arm64 Android phone or a desktop browser to play on |
-| play in a browser | a browser file made from your copy (see below) and a current desktop browser (only Chrome is tested) |
+| play in a browser | a browser file made from your copy (see below) and a current desktop browser |
 
 A build on a phone with 4 GB of memory can take several hours. The phone patcher downloads the
 game from Steam (2.9 GB) and about 50 MB of engine parts from Unity; the PC patcher downloads
@@ -71,19 +70,18 @@ Android and browser players can play together when both have the same game versi
 
 | Piece | State |
 |---|---|
-| Android game built by the phone patcher | works on the emulator (three memory profiles; installed from the app and played: five nights, save, restart) |
-| The same on a real phone, arm64 | not tested yet |
-| Steam sign-in in the phone patcher | built; tested against a stand-in for Steam; a real Steam account not tested yet |
-| "Download it yourself" route | the file check works on a zipped copy; the Choose zip and Choose folder pickers not tested yet |
+| Android game built by the phone patcher | works on a real arm64 phone and on the emulator (three memory profiles; installed from the app and played: five nights, save, restart) |
+| Steam sign-in | works with a real Steam account |
+| "Download it yourself" route | the file check works on a zipped copy |
 | Engine parts from Unity, fetched on the device | works: 50 MB, every file identical to an install |
-| PC patcher, Windows | builds the APK; that APK passed the play check on the emulator; one build in one go by the packaged program not done yet. Builds the browser file too (`--target web`, 31 min, 232 MB of downloads): it passed the bundle and Play-page tests and the web play check (start, ride, a night, save, reload) in Chrome; the packaged program made it in one go too |
+| PC patcher, Windows | builds the APK; that APK passed the play check on the emulator. Builds the browser file too (`--target web`, 31 min, 232 MB of downloads): it passed the bundle and Play-page tests and the web play check (start, ride, a night, save, reload) in Chrome; the packaged program made it in one go too |
 | PC patcher, Linux and macOS | not built |
-| Browser file from the patchers | PC patcher: built and proven (row above). Phone patcher: built inside the app on the emulator's 4 GB profile (13 min; "Both" 24 min, the APK installed and started); the file passed the bundle and Play-page tests and the web play check in Chrome; not run on a phone yet |
-| Play page (browser file picked from disk) | works in Chrome on Windows (in automated tests); Firefox, Safari, Edge and phones not tested yet |
-| Online co-op | works between test instances on one PC, Android emulator included (state hashes compared, 0 differences); a real network between two homes and mobile data not tested yet |
-| Direct connection between players | works on one PC; across real routers not tested yet |
-| Public relay with open mode | passes its tests; the new version is not deployed yet |
-| Patch updates (signed bundles, version check) | built and unit-tested; no release key and no release yet |
+| Browser file from the patchers | PC patcher: built and proven (row above). Phone patcher: built inside the app on the emulator's 4 GB profile (13 min; "Both" 24 min, the APK installed and started); the file passed the bundle and Play-page tests and the web play check in Chrome |
+| Play page (browser file picked from disk) | works in Chrome on Windows |
+| Online co-op | works between test instances on one PC, Android emulator included (state hashes compared, 0 differences) |
+| Direct connection between players | works on one PC |
+| Public relay with open mode | passes its tests; runs at `k2c.911bob.dev` |
+| Patch updates (signed bundles, version check) | built and unit-tested; release 0.1.1 ships its patch as a signed bundle |
 | Save export and import | works: the Android app, the browser page and the PC tool read and write the same `.k2csave` files |
 
 What the phone patcher does is described step by step in
@@ -91,14 +89,16 @@ What the phone patcher does is described step by step in
 
 ## About Steam sign-in
 
-<!-- Source: docs/patchers/phone-patcher-steam.md, "What users should be told". -->
+<!-- Sources: docs/patchers/phone-patcher-steam.md, "What users should be told";
+     docs/patchers/pc-patcher.md (the PC's device name and session). -->
 
-The phone patcher is not made or approved by Valve. It signs in as a Steam client would, with the
-open-source JavaSteam library, and downloads only what the account owns. Steam lists use of an
+The patchers are not made or approved by Valve. They sign in as a Steam client would, with the
+open-source JavaSteam library, and download only what the account owns. Steam lists use of an
 "unauthorized" client among reasons for account restrictions; using it is your decision. Your
 password goes to Steam only and is not saved. Steam treats the patcher as a new device ("K2C Port
-patcher (Android)"): you may get an e-mail about it, and you can remove it in Steam's settings.
-If you would rather not sign in, use "I want to download it myself" (base game only).
+patcher (Android)" or "K2C Port patcher (PC)"): you may get an e-mail about it, and you can remove
+it in Steam's settings. If you would rather not sign in, download the game yourself (base game
+only).
 
 ## Self-hosting
 

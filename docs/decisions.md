@@ -514,7 +514,8 @@ peak memory 2,400 MiB, 8.93 GiB of storage in the app's sandbox at the peak
 converter (2.4 to 2.6 GiB) is the memory ceiling and cannot be split.
 
 **Revisit if.** A class of phones cannot finish the converter; those players then use the PC
-patcher. Times on real phones are not measured yet.
+patcher. The first whole build on a real phone (arm64, 15 GB) took 376 s of active time
+(`docs/patchers/phone-patcher-app.md`, "A real phone").
 
 ## D30. Our own native build driver
 
@@ -578,7 +579,8 @@ under the player's own Unity account, then `--installed`, is the route the terms
 **Why.** DLC may be enabled only for an account that owns it, and the licence list is the only
 proof. A player who does not trust the app with a password still gets the base game.
 
-**Revisit if.** A test with a real account fails (not run yet), or Steam
+**Revisit if.** A sign-in with a real account stops working (a sign-in with a real account
+passed on 2026-12-10), or Steam
 restricts accounts that use such clients.
 
 ## D33. One patcher, signed patch bundles, and a version check

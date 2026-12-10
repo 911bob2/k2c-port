@@ -720,9 +720,9 @@ bundle, site and web play tests. Then one run of "Both" by touch: 1,459 s (Andro
 
 - **The browser target** was built inside the app on the x86_64 emulator only (above), never on an
   arm64 phone; what else is not proven for it is listed in phone-patcher-web.md.
-- **Steam sign-in and download** are built but were never run with a real account; see
-  [phone-patcher-steam.md](phone-patcher-steam.md) for what must be tested by hand. The screens
-  were driven against the made-up Steam of the test build.
+- **Steam sign-in and download** were tested with a real account on a real phone
+  (2026-12-10; the steps are in [phone-patcher-steam.md](phone-patcher-steam.md)). The
+  automated tests drive the screens against the made-up Steam of the test build.
 - **Update re-runs only what changed, but that is little.** A patch-only update leaves out
   `source`, `tools`, `unity` and `calibrate` (the device test checks it with the stand-in list);
   the ten stages of the build itself always run, because their results live in the work folder,

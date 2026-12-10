@@ -444,8 +444,8 @@ Steam, through `pcpatcher.prepare_source`, each run a real JVM process:
 - That a real sign-in works from the PC: name and password, each Steam Guard kind (code from the
   app, code by e-mail, approval in the app), with `persistentSession` false and the device name
   "K2C Port patcher (PC)".
-- That the licence list of a real account gives the right DLC ids (the code is the phone's,
-  untested there too).
+- That the licence list of a real account gives the right DLC ids from the PC (the code is the
+  phone's, which was tested with a real account).
 - That Steam gives a manifest request code for the pinned older manifest 4978316722650737260 now
   that the public branch has moved on (DepotDownloader and the Steam console do this; not tried
   with this library).
