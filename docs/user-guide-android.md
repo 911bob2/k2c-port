@@ -249,7 +249,7 @@ if not, the game says who has to update.
 | **Steam no longer accepts the kept sign-in. Sign in again.** | Sign in again; Steam ended the kept sign-in (for example after a password change). |
 | **The download stopped on an error inside the app. Share the log.** | Not your connection: tap **Share log** in the red box and send the log with your report. |
 | The time left is several hours | Normal on phones with 4 GB of memory. Keep the phone on its charger; you can lock it. |
-| The build stopped or the app was closed | Open the app: the build carries on from where it was (**Resuming…**). |
+| The build stopped or the app was closed | Open the app: the home screen says **The build stopped** or **The build is paused**. Tap **Resume** to go on from where it stopped, or **Start over** to begin again at step 1 (your downloads stay). |
 | **Handed over. Android asks you to confirm.** and nothing happens | Look for Android's install question in the notifications, or tap **Install** again. |
 | Android says the app cannot be installed over the old one | The new build was signed with another key. Import the old key and build again, or save your kingdoms to a file and uninstall first (section 4). |
 | **No answer from this address.** in step 4 | You can go on; the game cannot play online with that server until it answers. |

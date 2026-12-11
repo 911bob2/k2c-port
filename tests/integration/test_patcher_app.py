@@ -413,9 +413,16 @@ class PatcherAppOnDevice(unittest.TestCase):
         for choice in ("radio_android", "radio_web", "radio_both"):
             self.assertIsNotNone(screen.wait(id=choice))
         # A build that does not offer the browser build shows it, not selectable, with one line.
-        for choice in ("radio_web", "radio_both"):
-            self.assertEqual(self.text_of(f"{choice}_off"), "Not in this version yet.")
-        screen.tap_on(id="radio_web")                    # not selectable: Android stays chosen
+        # The build made for these tests offers it (patcherapp.build, browser=True by default), so
+        # then the line is absent and Android is chosen by touch.
+        if self.build.get("browser"):
+            for choice in ("radio_web", "radio_both"):
+                self.assertTrue(self.absent(id=f"{choice}_off"), choice)
+            screen.tap_on(id="radio_android")
+        else:
+            for choice in ("radio_web", "radio_both"):
+                self.assertEqual(self.text_of(f"{choice}_off"), "Not in this version yet.")
+            screen.tap_on(id="radio_web")                # not selectable: Android stays chosen
         self.assertRegex(self.text_of("storage_line"), r"^Needs about \d+ GB free\. You have [\d.]+ GB\.$")
         self.shot("2-target.png")
         screen.tap_on(id="button_primary")
@@ -597,10 +604,14 @@ class PatcherAppOnDevice(unittest.TestCase):
         for stage in ("source", "tools", "unity", "calibrate", "patch"):
             self.assertEqual((after["stages"][stage]["status"], after["stages"][stage]["runs"]), ("done", 1), stage)
         self.assertEqual((after["stages"]["cpp"]["runs"], after["stages"]["cpp"]["resumed_from"]), (2, 0))
-        # Opened again, the app shows the build that is going on, not the start of the flow.
+        # Opened again, the app shows home, whose card says the build is going on and leads to it.
         self.start()
+        self.assertEqual(self.text_of("screen_title", hold=True), "K2C Port Patcher")
+        self.assertRegex(self.wait_text("home_state", "Building", hold=True), r"^Building, \d+%$")
+        screen.tap_on(hold=True, id="home_card")
         self.assertIn("resumed 1×", self.wait_text("time_text", "resumed", hold=True))
-        self.assertEqual(self.text_of("stage_line", hold=True), "Turn the game's code into C++")
+        # The convert stand-in may have ended on the way through home: then the compile is shown.
+        self.assertIn(self.text_of("stage_line", hold=True), ("Turn the game's code into C++", "Compile for this phone"))
         self.shot("15b-resumed-in-convert.png")
         # The arrow leads home: its card says the build is going on and leads back to it.
         screen.tap_on(hold=True, id="button_back")
@@ -674,6 +685,8 @@ class PatcherAppOnDevice(unittest.TestCase):
         self.assertGreater(compile_stage["resumed_from"], 0)
         self.assertEqual(after["stages"]["cpp"]["runs"], 2, "a finished stage ran again")
         self.start()
+        self.assertRegex(self.wait_text("home_state", "Building", hold=True), r"^Building, \d+%$")
+        screen.tap_on(hold=True, id="home_card")
         self.assertIn("resumed 2×", self.wait_text("time_text", "resumed 2", hold=True))
         self.shot("15-resumed-in-compile.png")
         self.report["checks"]["kill_and_resume"] = {
@@ -738,6 +751,71 @@ class PatcherAppOnDevice(unittest.TestCase):
         self.assertTrue(350 <= compile_stage["resumed_from"] <= 400, compile_stage)
         self.assertEqual(done["stages"]["cpp"]["runs"], 1)
         self.report["checks"]["failure_and_retry"] = {"resumed_from": compile_stage["resumed_from"]}
+
+    def test_3a_the_app_opens_on_home_and_an_unfinished_run_waits_for_resume_or_start_over(self):
+        """Opening the app never jumps into a run or takes one up by itself: a failed build and a
+        build the app was force-stopped in both wait on the home card with Resume and Start over;
+        Start over warns first. With Unity's parts deleted, step 5 sends the player to step 3."""
+        screen = self.screen
+        self.fresh()
+        self.put_depot_skeleton()
+        self.start(auto=1, target="android", fake_speed=0.3, fail_stage="compile", fail_at=400)
+        self.wait_state("failed", lambda s: s["status"] == "failed", 90)
+        self.device.stop(PACKAGE)
+        self.start()
+        self.assertEqual(self.text_of("screen_title"), "K2C Port Patcher")
+        self.assertEqual(self.text_of("home_state"), "The build stopped")
+        self.assertEqual(self.label_of("button_resume"), "Resume")
+        self.shot("18a-home-build-stopped.png")
+        screen.tap_on(id="button_start_over")
+        self.assertEqual(self.text_of("dialog_title"), "Start over?")
+        self.assertIn("This deletes the unfinished build and what it made so far. Your downloads stay.", screen.texts())
+        screen.tap_on(id="dialog_dismiss")
+        time.sleep(1)
+        self.assertEqual(self.state()["status"], "failed", "Cancel in the Start over dialog changed the run")
+        screen.tap_on(id="button_resume")
+        self.assertEqual(self.text_of("screen_title"), "Build")
+        done = self.wait_state("done after Resume", lambda s: s["status"] == "done", 120)
+        self.assertEqual(done["stages"]["compile"]["runs"], 2)
+
+        # Force-stopped while it builds: Android does not start the service again, and the app
+        # does not either; the card says the build is paused until the player chooses.
+        self.fresh()
+        self.put_depot_skeleton()
+        self.start(auto=1, target="android", fake_speed=2)
+        self.wait_state("compile under way", lambda s: s["current"] == "compile" and s["stages"]["compile"]["done"] > 0, 120)
+        self.device.stop(PACKAGE)
+        self.start()
+        self.assertEqual(self.text_of("screen_title"), "K2C Port Patcher")
+        self.assertEqual(self.wait_text("home_state", "paused"), "The build is paused")
+        time.sleep(4)
+        paused = self.state()
+        self.assertEqual((paused["status"], paused["resumes"]), ("running", 0), "the app took the run up by itself")
+        self.assertEqual(self.tools(), [])
+        self.shot("18b-home-build-paused.png")
+        screen.tap_on(id="button_start_over")
+        screen.tap_on(id="dialog_confirm")
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline and self.state() is not None:
+            time.sleep(0.5)
+        self.assertIsNone(self.state(), "Start over kept the run")
+        self.assertEqual(self.text_of("screen_title"), "What do you want to build?")
+        self.assertIn("Assembly-CSharp.dll", self.device.shell(f"run-as {PACKAGE} ls -R files/depot"), "the game copy was deleted")
+
+        # Downloads happen in step 3 only: with Unity's parts gone, step 5 says so and leads there.
+        self.device.stop(PACKAGE)
+        self.device.shell(f"run-as {PACKAGE} rm -rf files/unity")
+        self.start(screen="build", source="local")
+        self.assertEqual(self.wait_text("downloads_missing", "missing"), "Some downloads for this build are missing. Step 3 fetches them.")
+        self.assertEqual(self.label_of("button_primary"), "Go to step 3")
+        time.sleep(2)
+        self.assertIsNone(self.state(), "step 5 started a run although its downloads are missing")
+        self.shot("18c-build-downloads-missing.png")
+        screen.tap_on(id="button_primary")
+        self.assertEqual(self.text_of("screen_title"), "Download")
+        self.assertEqual(self.label_of("button_primary"), "Download")
+        self.report["checks"]["home_resume_start_over"] = ("failed and force-stopped builds wait on home with Resume and Start over; "
+                                                           "Start over warns; step 5 sends missing downloads to step 3")
 
     def test_4_stop_and_start_over_removes_the_run_and_keeps_the_answers(self):
         screen = self.screen
@@ -910,8 +988,15 @@ class PatcherAppOnDevice(unittest.TestCase):
         self.type_into("field_password", "not-a-real-password")
         self.screen.tap_on(id="button_primary")
 
-    def sign_in_notification(self) -> bool:
-        return "Steam sign-in is open" in self.device.shell("dumpsys notification --noredact")
+    def sign_in_notification(self, timeout: float = 10) -> bool:
+        """The sign-in's notification is up (the service posts it a moment after the screen changes)."""
+        deadline = time.monotonic() + timeout
+        while True:
+            if "Steam sign-in is open" in self.device.shell("dumpsys notification --noredact"):
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.5)
 
     def test_6c_a_dlc_bought_after_the_sign_in_shows_in_step_2_and_on_the_home_card(self):
         """The account buys a DLC after the sign-in (made-up Steam, "buyer"): opening step 2 again
@@ -981,9 +1066,9 @@ class PatcherAppOnDevice(unittest.TestCase):
         self.assertIn("owns Kingdom Two Crowns", self.text_of("steam_summary", timeout=120))
         self.assertIn("session.bin", self.steam_files())
         deadline = time.monotonic() + 15
-        while time.monotonic() < deadline and self.sign_in_notification():
+        while time.monotonic() < deadline and self.sign_in_notification(timeout=0):
             time.sleep(1)
-        self.assertFalse(self.sign_in_notification(), "the notification outlived the sign-in")
+        self.assertFalse(self.sign_in_notification(timeout=0), "the notification outlived the sign-in")
 
         # Cancel: Steam's request is let go and the form is back.
         self.fresh(answers=True)
@@ -993,7 +1078,8 @@ class PatcherAppOnDevice(unittest.TestCase):
         self.assertIsNotNone(screen.wait(id="field_password"))
         self.assertTrue(self.absent(id="status_line"))
 
-        # Android closes the app while Steam waits: the next start says so, plainly, on step 2.
+        # Android closes the app while Steam waits: the next start says so, plainly, on the home
+        # screen (the app always opens there), and its link opens step 2, which says it too.
         self.fresh(answers=True)
         self.sign_in_made_up("slowapprove_made_up_player")
         self.wait_text("guard_line", "Approve")
@@ -1001,6 +1087,9 @@ class PatcherAppOnDevice(unittest.TestCase):
         self.device.shell(f"run-as {PACKAGE} kill -9 {pid}")
         time.sleep(2)
         self.start()
+        self.assertEqual(self.text_of("screen_title"), "K2C Port Patcher")
+        self.assertTrue(self.text_of("home_signin_lost").startswith("Android closed the patcher while you were away"))
+        screen.tap_on(id="button_signin_again")
         self.assertEqual(self.text_of("screen_title"), "Sign in to Steam")
         self.assertEqual(self.wait_text("status_line", "closed"), "Android closed the patcher while you were away, so the "
                                                                    "sign-in was lost. Sign in again; Steam sends a new request.")
@@ -1219,7 +1308,7 @@ class PatcherAppOnDevice(unittest.TestCase):
         for theme, night in (("dark", "yes"), ("light", "no")):
             self.device.shell(f"cmd uimode night {night}")
             time.sleep(1.5)
-            self.start(hold_still=6)
+            self.start(screen="build", hold_still=6)
             self.assertIsNotNone(self.screen.wait(hold=True, id="panel"))
             self.shot(f"screen-building-{theme}.png")
             taken.append(f"screen-building-{theme}.png")

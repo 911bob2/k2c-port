@@ -443,7 +443,7 @@ class AppSources(unittest.TestCase):
         screen = code["ui/Flow.kt"]
         row = screen[screen.index("These files come from Unity under Unity's terms."):]
         self.assertLess(row.index("model.choices.unityConsent = it"), row.index('Text("I agree"'))
-        self.assertIn('else -> Primary(if (running) "Downloading…" else "Download", enabled = agreed,', screen)
+        self.assertIn('else -> Primary(if (running) "Downloading…" else "Download", enabled = agreed && model.downloadsReady != null,', screen)
         self.assertIn("if (!choices.unityConsent) return", code["MainActivity.kt"])
         # ... and it reaches the fetch as the variable the fetch refuses without.
         self.assertIn(f'environment.put("{unityfetch.CONSENT_VARIABLE}", state.unityConsent ? "1" : "0")', pipeline)

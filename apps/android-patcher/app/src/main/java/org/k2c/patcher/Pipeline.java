@@ -227,6 +227,12 @@ final class Pipeline {
         if (exit == 0 && def.python() && !state.fakePhonebuild) {
             keepMarker(def, stage);
         }
+        // The fingerprint recorded for a stage that ended well is taken from the inputs as they are
+        // now: the download of the game copy changes its own input ("no copy" before it), and with
+        // the fingerprint of the start the next plan would run it again (and step 3 never be Done).
+        String fresh = exit == 0 && !cancelled
+                ? StagePlan.fingerprints(StageDef.forTarget(defs, state.target), StageInputs.collect(context, state)).get(def.id)
+                : null;
         synchronized (state) {
             stage.ms = msBefore + (SystemClock.elapsedRealtime() - started);
             stage.exit = exit;
@@ -238,6 +244,9 @@ final class Pipeline {
                 stage.status = RunState.STAGE_DONE;
                 if (stage.total > 0) {
                     stage.done = stage.total;
+                }
+                if (fresh != null) {
+                    stage.fingerprint = fresh;
                 }
                 StageRecord.put(context, def.id, stage.fingerprint);
                 if ("@builtin:calibrate".equals(def.command.get(0)) && state.speedFactor > 0) {

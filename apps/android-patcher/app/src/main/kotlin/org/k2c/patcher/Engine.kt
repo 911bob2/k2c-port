@@ -267,6 +267,16 @@ object Engine {
         return skipped.toList() to state.stages.keys.filter { it !in skipped }
     }
 
+    /**
+     * Whether step 3 is finished for [target]: no download stage of that target (the game copy,
+     * the tools, Unity's parts, the browser tools) would run again. Step 3 says Done only then,
+     * and Update and step 5 send the player to step 3 otherwise, so a build never downloads.
+     */
+    fun downloadsReady(context: Context, target: String, source: String): Boolean {
+        val wanted = DOWNLOAD_STAGES.split(",").toSet()
+        return plan(context, target, source).second.none { it in wanted }
+    }
+
     // ---- the game copy ----
 
     fun localDepot(context: Context): File? = LocalDepot.find(context)

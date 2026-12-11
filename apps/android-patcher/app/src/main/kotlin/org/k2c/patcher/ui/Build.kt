@@ -145,10 +145,20 @@ private fun BeforeBuild(model: PatcherModel) {
     val measuring = run.kind == "measure" && run.running
     // The answer on the battery page is seen when the player comes back from it.
     OnReturn { battery = !ignoresBatteryLimits(context) }
+    // Downloads happen in step 3 only: with any of this build's downloads missing, step 5 sends
+    // the player there instead of building (the build would fetch them itself).
+    LaunchedEffect(target, model.choices.source) { model.checkDownloads() }
+    val missing = model.downloadsReady == false
     // The figure is told only once this phone's speed is known: the sample compiles run first
     // (a few seconds), unless they ran already for these tools on this device.
-    LaunchedEffect(target, run.kind, run.status) {
-        if (measuring || (run.running && run.kind != "measure")) return@LaunchedEffect
+    LaunchedEffect(target, run.kind, run.status, model.downloadsReady, model.stalled) {
+        if (model.downloadsReady != true) return@LaunchedEffect
+        // A measurement the app was closed in goes on here, where the figure is waited for.
+        if (measuring && model.stalled) {
+            model.retry()
+            return@LaunchedEffect
+        }
+        if (measuring || (run.running && !model.stalled && run.kind != "measure")) return@LaunchedEffect
         val next = withContext(Dispatchers.Default) {
             Engine.prediction(context, target, model.choices.source, model.test.fakeRamGib)
         }
@@ -193,12 +203,21 @@ private fun BeforeBuild(model: PatcherModel) {
     Screen(
         title = "Build", step = 5, onBack = { model.back() },
         bottom = {
-            Primary(if (offer != null) "Update and build" else "Start building", busy = busy,
-                enabled = device?.enoughStorage == true && !measuring && !run.running && !model.tooOld, icon = IconPlay) { start() }
+            if (missing) {
+                Primary("Go to step 3", tag = "button_primary", icon = IconDownload) { model.toDownloads() }
+            } else {
+                Primary(if (offer != null) "Update and build" else "Start building", busy = busy,
+                    enabled = device?.enoughStorage == true && !measuring && !(run.running && !model.stalled) && !model.tooOld &&
+                        model.downloadsReady == true, icon = IconPlay) { start() }
+            }
         },
     ) {
+        if (missing) {
+            Notice("Some downloads for this build are missing. Step 3 fetches them.", Tone.WARN,
+                tag = "downloads_missing", title = "Downloads first", icon = IconDownload)
+        }
         val known = prediction
-        val waitingForFigure = measuring || (known == null && !run.running)
+        val waitingForFigure = !missing && (measuring || (known == null && !run.running))
         val time = when {
             waitingForFigure -> " Measuring this phone…"
             known != null && known.ms > 0 -> " It takes ${Wording.buildTime(known.ms, known.from)} on this device."
@@ -277,6 +296,8 @@ private fun Building(model: PatcherModel, run: RunView) {
     var menu by remember { mutableStateOf(false) }
     var wipe by remember { mutableStateOf(false) }
     var logNote by remember { mutableStateOf("") }
+    // The app was closed while it built: the build waits for Resume (it never goes on by itself).
+    val paused = run.running && model.stalled
     // A run of both targets whose one half is finished: that half is offered, and Try again redoes only the other.
     val ready = when {
         !run.failed || run.target != "both" -> ""
@@ -296,7 +317,10 @@ private fun Building(model: PatcherModel, run: RunView) {
             }
         },
         bottom = {
-            if (run.failed) {
+            if (paused) {
+                Primary("Resume", tag = "button_primary", enabled = !model.tooOld, icon = IconRetry) { model.retry() }
+                Outlined("Stop and start over", "button_stop", icon = IconStop) { stop = true }
+            } else if (run.failed) {
                 // Details is in the red box above; here the two ways on.
                 Primary(when (ready) {
                     "android" -> "Try the browser build again"
@@ -333,6 +357,10 @@ private fun Building(model: PatcherModel, run: RunView) {
             Notice(why, Tone.ERROR, tag = "error_text", title = if (what.isEmpty()) "The build stopped" else "Stopped at: $what",
                 actions = { LogLinks(model) { logNote = it } })
             if (logNote.isNotEmpty()) Body(logNote, tag = "status_line", dim = true, small = true)
+        }
+        if (paused) {
+            Notice("The app was closed while it built. Resume goes on from where it stopped.", Tone.NEUTRAL,
+                tag = "paused_text", title = "The build is paused")
         }
         Stats(model.vitals, run)
         LogCard(model, run)

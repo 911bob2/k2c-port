@@ -54,7 +54,7 @@ ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resol
 DEFAULT_SERVER = "k2c.911bob.dev"
 #: This patcher's version: the one release.json lists as ``patcher.pc.version`` (the phone patcher's
 #: ``VERSION_NAME`` in k2c/patcherapp.py is held equal by a unit test: both are released together).
-PATCHER_VERSION = "0.1.2"
+PATCHER_VERSION = "0.1.3"
 APP_ID, DEPOT_MACOS = 701160, 701162
 #: Steam's manifest of the macOS depot for the game version the shipped mod was made for
 #: (public branch, read from Steam's public description of the app on 2026-12-07).

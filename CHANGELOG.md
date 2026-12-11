@@ -8,6 +8,19 @@ Java shell and the build scripts). A built game is named `GAME-PATCH`, for examp
 
 K2C Port is experimental: early and still changing.
 
+## Patcher 0.1.3, patch 0.1.2, game 2.5.0
+
+The patch is unchanged. Both fixes are in the phone patcher itself, so they need the 0.1.3 phone
+patcher; the PC patcher changes only its version number.
+
+- **Phone patcher, downloads only in step 3:** step 3 says Done only when every download of the
+  chosen build is on the phone (a download for Android no longer counts for a browser build), Update
+  on the home screen opens step 3 when something is missing, and step 5 sends you there instead of
+  downloading during the build.
+- **Phone patcher, always opens on the home screen:** a build or download that stopped, or that the
+  app was closed in, waits there with **Resume** and **Start over** (which asks first). The app no
+  longer jumps into it or takes it up by itself.
+
 ## Patcher 0.1.2, patch 0.1.2, game 2.5.0
 
 - **Browser build on the phone:** the step "Get the browser tools" no longer stops when Termux

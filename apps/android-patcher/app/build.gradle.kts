@@ -11,7 +11,7 @@ plugins {
 val generated: File = providers.gradleProperty("k2c.generated").orNull?.let { file(it) }
     ?: layout.buildDirectory.dir("k2c").get().asFile
 val abis: List<String> = (providers.gradleProperty("k2c.abis").orNull ?: "x86_64,arm64-v8a").split(",").filter { it.isNotBlank() }
-val patcherVersion: String = providers.gradleProperty("k2c.version").orNull ?: "0.1.2"
+val patcherVersion: String = providers.gradleProperty("k2c.version").orNull ?: "0.1.3"
 val patcherCode: Int = (providers.gradleProperty("k2c.versionCode").orNull ?: "1").toInt()
 val keyStore: String? = providers.gradleProperty("k2c.keystore").orNull
 val keyPass: String? = providers.gradleProperty("k2c.keystorePassword").orNull

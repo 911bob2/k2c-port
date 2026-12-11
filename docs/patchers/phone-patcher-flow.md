@@ -204,7 +204,10 @@ own code, under this app's own name and icon:
 - **One progress ring on the build screen**, with the percent and the time left inside it and the
   current stage named under it. The list of stages and the log are under Details, closed at first.
 - **Re-patching reuses what is saved**: the game copy, Unity's parts, the answers to the steps and
-  the signing key. Update asks nothing unless something is missing.
+  the signing key. Update asks nothing unless something is missing; then it opens step 3, where
+  every download happens (a build never downloads).
+- **The app opens on the home card.** A run that stopped or was closed waits there with **Resume**
+  and **Start over** (which asks first); nothing is taken up by itself.
 - **Battery prompt.** Before the build starts on a device where battery optimisation applies to the
   app, one line and a button: "Some phones stop long tasks to save battery. Allow this app to run
   without that limit while it builds." It opens the system's own setting; the build works without

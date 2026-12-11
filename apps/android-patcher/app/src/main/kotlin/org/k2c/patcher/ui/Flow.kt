@@ -125,10 +125,14 @@ fun HomeScreen(model: PatcherModel) {
     val tooOld = model.tooOld
     val needsPatcher = model.patchNeedingPatcher()
     var menu by remember { mutableStateOf(false) }
-    val building = run.running && run.kind == "build"
-    val buildStopped = run.failed && run.kind == "build"
-    val downloading = run.running && run.kind == "prepare"
-    val downloadStopped = run.failed && run.kind == "prepare"
+    var startOver by remember { mutableStateOf(false) }
+    // A run that failed, or that the app was closed in, waits here for Resume: the app never
+    // takes it up by itself, and Start over (after a warning) begins again at step 1.
+    val stopped = run.failed || (run.running && model.stalled)
+    val building = run.running && !model.stalled && run.kind == "build"
+    val buildStopped = stopped && run.kind == "build"
+    val downloading = run.running && !model.stalled && run.kind == "prepare"
+    val downloadStopped = stopped && run.kind == "prepare"
     // A run of both targets that stopped with one half finished: that half is ready all the same.
     val halfReady = when {
         !buildStopped || run.target != "both" -> ""
@@ -153,9 +157,9 @@ fun HomeScreen(model: PatcherModel) {
         building -> "Building, $percent%" to Pill.ACTIVE
         halfReady == "android" -> "Ready to install" to Pill.DONE
         halfReady == "web" -> "Browser file ready" to Pill.DONE
-        buildStopped -> "The build stopped" to Pill.FAILED
+        buildStopped -> (if (run.failed) "The build stopped" else "The build is paused") to Pill.FAILED
         downloading -> "Downloading, $percent%" to Pill.ACTIVE
-        downloadStopped -> "The download stopped" to Pill.FAILED
+        downloadStopped -> (if (run.failed) "The download stopped" else "The download is paused") to Pill.FAILED
         tooOld -> "Patcher too old" to Pill.FAILED
         !have -> "Not built yet" to Pill.WAITING
         behind -> "Patch $newest available" to Pill.NEWS
@@ -225,11 +229,15 @@ fun HomeScreen(model: PatcherModel) {
                             model.go(PatcherModel.RESULT)
                         }
                     }
-                    building || buildStopped -> Primary("Show the build", icon = IconChevron) { model.go(PatcherModel.BUILD) }
-                    downloading || downloadStopped -> Primary("Show the download", icon = IconChevron) { model.go(PatcherModel.DOWNLOAD) }
+                    building -> Primary("Show the build", icon = IconChevron) { model.go(PatcherModel.BUILD) }
+                    downloading -> Primary("Show the download", icon = IconChevron) { model.go(PatcherModel.DOWNLOAD) }
+                    buildStopped || downloadStopped -> {
+                        Primary("Resume", tag = "button_resume", enabled = !(buildStopped && tooOld), icon = IconRetry) { model.resumeRun() }
+                        Outlined("Start over", "button_start_over", icon = IconStop) { startOver = true }
+                    }
                     !have -> Primary("Start", enabled = !tooOld, icon = IconPlay) { model.go(PatcherModel.TARGET) }
                     else -> {
-                        if (behind) Primary("Update", tag = "button_update", enabled = !tooOld, icon = IconUpdate) { model.go(PatcherModel.BUILD) }
+                        if (behind) Primary("Update", tag = "button_update", enabled = !tooOld, icon = IconUpdate) { model.update() }
                         val again: @Composable (Modifier) -> Unit = { m ->
                             Tonal("Build again", tag = "button_build_again", enabled = !tooOld, icon = IconRetry, modifier = m) {
                                 model.go(PatcherModel.TARGET)
@@ -257,8 +265,36 @@ fun HomeScreen(model: PatcherModel) {
         }
         if (model.movingNote.isNotEmpty()) Notice(model.movingNote, Tone.WARN, tag = "home_moving_note")
         if (model.storageHidden && !building && !downloading) HiddenNotice(model) { model.refreshStorage() }
+        // Android closed the app while Steam waited for the player: said here, and step 2 is one tap away.
+        if (model.steam.message == SteamLogin.LOST) {
+            Notice(SteamLogin.LOST, Tone.WARN, tag = "home_signin_lost", title = "The sign-in was interrupted",
+                actions = {
+                    Link("Sign in again", "button_signin_again", icon = IconChevron) {
+                        model.reset(PatcherModel.HOME, PatcherModel.TARGET, PatcherModel.SIGNIN)
+                    }
+                })
+        }
         PatcherNotice(model)
         Lead("Builds the game on this phone from your own copy. Nothing of the game is in this app, and nothing of yours is uploaded.")
+    }
+
+    if (startOver) {
+        AlertDialog(
+            modifier = DialogTags,
+            onDismissRequest = { startOver = false },
+            icon = { Icon(IconWarning, null) },
+            title = { Text("Start over?", modifier = Modifier.testTag("dialog_title")) },
+            text = {
+                Text(if (buildStopped) "This deletes the unfinished build and what it made so far. Your downloads stay."
+                    else "This ends the unfinished download. What was downloaded so far stays on the phone.")
+            },
+            confirmButton = {
+                TextButton(modifier = Modifier.testTag("dialog_confirm"), onClick = { startOver = false; model.startOver() }) {
+                    Text("Start over")
+                }
+            },
+            dismissButton = { TextButton(modifier = Modifier.testTag("dialog_dismiss"), onClick = { startOver = false }) { Text("Cancel") } },
+        )
     }
 }
 
@@ -476,7 +512,7 @@ fun SignInScreen(model: PatcherModel) {
                 TextButton(modifier = Modifier.testTag("dialog_confirm"), onClick = {
                     leaving = false
                     password = ""
-                    login.signOut { model.prepared = false }
+                    login.signOut { model.checkDownloads() }
                 }) { Text("Sign out") }
             },
             dismissButton = { TextButton(modifier = Modifier.testTag("dialog_dismiss"), onClick = { leaving = false }) { Text("Stay signed in") } },
@@ -683,10 +719,17 @@ private fun DownloadRow(title: String, detail: String, icon: ImageVector, stage:
 fun DownloadScreen(model: PatcherModel) {
     val context = LocalContext.current
     val run = model.run
-    val mine = run.kind == "prepare"
-    val running = mine && run.running
+    // The last download is this step's only if it was for the target chosen now (or still runs):
+    // a download for another target says nothing about this one.
+    val mine = run.kind == "prepare" && (run.target.isEmpty() || run.target == model.choices.target || (run.running && !model.stalled))
+    // A download the app was closed in: it waits for Resume, as a failed one waits for Retry.
+    val paused = mine && run.running && model.stalled
+    val running = mine && run.running && !paused
     val failed = mine && run.failed
-    val finished = (mine && run.done) || (model.prepared && !(mine && (run.running || run.failed)))
+    // Done only when nothing of this target's downloads would run again (the engine's plan): a
+    // download made for another target, or files deleted since, are fetched here, not in step 5.
+    LaunchedEffect(model.choices.target, model.choices.source, run.status) { if (!running) model.checkDownloads() }
+    val finished = model.downloadsReady == true && !running && !paused && !failed
     var agreed by remember { mutableStateOf(model.choices.unityConsent) }
     var logNote by remember { mutableStateOf("") }
     var quiet by remember { mutableStateOf(notificationsOff(context)) }
@@ -711,7 +754,9 @@ fun DownloadScreen(model: PatcherModel) {
                 finished -> Primary("Next") { model.go(PatcherModel.SERVER) }
                 toStep2 -> Primary("Back to step 2", tag = "button_primary", icon = IconBack) { model.back() }
                 failed -> Primary("Retry", tag = "button_primary", icon = IconRetry) { model.retry() }
-                else -> Primary(if (running) "Downloading…" else "Download", enabled = agreed, busy = running, icon = IconDownload) { start() }
+                paused -> Primary("Resume", tag = "button_primary", icon = IconRetry) { model.retry() }
+                else -> Primary(if (running) "Downloading…" else "Download", enabled = agreed && model.downloadsReady != null,
+                    busy = running, icon = IconDownload) { start() }
             }
         },
     ) {
@@ -749,6 +794,10 @@ fun DownloadScreen(model: PatcherModel) {
             Notice(why, Tone.ERROR, tag = "error_text", title = if (what.isEmpty()) "The download stopped" else "Stopped at: $what",
                 actions = { LogLinks(model) { logNote = it } })
             if (logNote.isNotEmpty()) Body(logNote, tag = "status_line", dim = true, small = true)
+        }
+        if (paused) {
+            Notice("The app was closed while it downloaded. Resume goes on from where it stopped.", Tone.NEUTRAL,
+                tag = "paused_text", title = "The download is paused")
         }
         if (metered && !finished) Notice("This connection is metered. Wi-Fi recommended.", Tone.NEUTRAL, tag = "metered_line")
         if (quiet && !finished) {

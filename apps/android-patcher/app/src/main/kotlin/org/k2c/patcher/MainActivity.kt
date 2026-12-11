@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
@@ -75,10 +76,26 @@ class PatcherModel private constructor(val context: Context) {
     /** Until the first settle(): this process has not shown a screen yet. */
     private var coldStart = true
 
-    /** The download step has run to its end since the downloads were last removed. */
-    var prepared: Boolean
-        get() = prefs.getBoolean("prepared", false)
-        set(value) = prefs.edit().putBoolean("prepared", value).apply()
+    /** What [checkDownloads] found, by "target|source": an answer for other choices is never shown. */
+    private val readyFor = mutableStateMapOf<String, Boolean>()
+
+    /**
+     * Step 3 is finished for the chosen target and source (the engine's plan: no download stage
+     * would run again), or null until [checkDownloads] has worked it out for these choices.
+     */
+    val downloadsReady: Boolean? get() = readyFor[readyKey(choices.target, choices.source)]
+
+    private fun readyKey(target: String, source: String) = "$target|${source.ifEmpty { "local" }}"
+
+    /**
+     * The run says it is running, but for 2 s nothing has run it: the service is gone and Android
+     * did not start it again (the app was force-stopped, it crashed, the phone restarted). After a
+     * kill Android starts the service again by itself and the run goes on (START_STICKY); a run
+     * that is stalled waits for the player's Resume.
+     */
+    var stalled by mutableStateOf(false)
+        private set
+    private var deadSince = 0L
 
     init {
         choices.ensureRelay()
@@ -105,6 +122,9 @@ class PatcherModel private constructor(val context: Context) {
                     if (before.running && !next.running) finished(next)
                     wasRunning = next.running
                 }
+                val dead = run.running && !run.live && now >= startingUntil
+                if (!dead) deadSince = 0L else if (deadSince == 0L) deadSince = now
+                stalled = dead && now - deadSince >= 2000
                 if (tick % 2 == 0 && (run.running || screen == BUILD)) {
                     val current = run
                     vitals = withContext(Dispatchers.Default) { sampler.sample(current) }
@@ -124,7 +144,7 @@ class PatcherModel private constructor(val context: Context) {
 
     private fun finished(now: RunView) {
         if (now.kind == "prepare") {
-            if (now.done) prepared = true
+            checkDownloads()
             return
         }
         if (now.kind == "measure") return          // step 5 reads the new figure itself
@@ -166,35 +186,89 @@ class PatcherModel private constructor(val context: Context) {
     }
 
     /**
-     * Take up a run whose process was killed, and read the run's state. [navigate]: the screen of
-     * the run may be put in front (the app was opened anew with nothing on screen yet, or from the
-     * run's notification); otherwise the screen the player is on stays as it is: coming back
-     * from the Steam app, a picker or the settings never moves them elsewhere.
+     * Read the run's state. Opening the app always shows the home screen: a run that stopped or
+     * was killed waits there for Resume and is never taken up by itself (a measurement of step 5
+     * excepted, a few seconds that the screen waits for). [show] "run" or "signin": the player
+     * tapped that notification, so its screen is put in front; otherwise the screen the player is
+     * on stays as it is: coming back from the Steam app, a picker or the settings never moves them.
      */
     fun settle(navigate: Boolean, show: String? = null) {
-        val cold = coldStart
         coldStart = false
         scope.launch {
             val state = withContext(Dispatchers.Default) { Engine.run(context) }
             if (SystemClock.elapsedRealtime() < startingUntil && !state.live && signature(state) == startedFrom) return@launch
             run = state
-            if (state.running && !state.live) Engine.resume(context)   // the process was killed while it built
             if (show == "signin") {
                 if (screen != SIGNIN) reset(HOME, TARGET, SIGNIN)
                 return@launch
             }
-            if (!navigate && !cold) return@launch
-            if (cold && steam.message == SteamLogin.LOST) {
-                reset(HOME, TARGET, SIGNIN)          // the sign-in was lost with the process: say so where it was
-                return@launch
-            }
+            if (!navigate && show != "run") return@launch
             when {
                 state.kind == "measure" -> if (state.running && screen != BUILD) reset(HOME, BUILD)
-                state.kind == "prepare" -> if ((state.running || state.failed) && screen != DOWNLOAD) reset(HOME, TARGET, DOWNLOAD)
-                // A failed build is shown from its notification; a cold start shows only one that runs.
-                state.running || (state.failed && navigate) -> if (screen != BUILD && screen != DETAILS) reset(HOME, BUILD)
-                state.done && state.kind == "build" && show == "run" -> if (screen != RESULT) reset(HOME, RESULT)
+                state.kind == "prepare" -> if ((state.running || state.failed) && screen != DOWNLOAD) reset(*downloadStack())
+                state.running || state.failed -> if (screen != BUILD && screen != DETAILS) reset(HOME, BUILD)
+                state.done && state.kind == "build" -> if (screen != RESULT) reset(HOME, RESULT)
             }
+        }
+    }
+
+    /** Step 3 with the steps before it behind it, so Back leads through step 2. */
+    private fun downloadStack(): Array<String> =
+        arrayOf(HOME, TARGET, if (choices.source == "steam") SIGNIN else MANUAL, DOWNLOAD)
+
+    /** Step 5's "Go to step 3": the downloads this build needs are not all there. */
+    fun toDownloads() = reset(*downloadStack())
+
+    /** Work out whether step 3 is finished for the chosen target and source ([downloadsReady]). */
+    fun checkDownloads() {
+        val target = choices.target
+        val source = choices.source
+        scope.launch {
+            val ready = withContext(Dispatchers.Default) { Engine.downloadsReady(context, target, source) }
+            readyFor[readyKey(target, source)] = ready
+        }
+    }
+
+    /**
+     * Home's Update: step 5 when step 3 is finished for the last build's choices, else step 3
+     * (a download never runs inside the build).
+     */
+    fun update() {
+        val target = choices.target
+        val source = choices.source
+        scope.launch {
+            val ready = withContext(Dispatchers.Default) { Engine.downloadsReady(context, target, source) }
+            readyFor[readyKey(target, source)] = ready
+            if (ready) go(BUILD) else reset(*downloadStack())
+        }
+    }
+
+    /**
+     * Home's Resume: take up the run that stopped or was stalled, on its own screen, with the
+     * answers it was started with. A download that stopped for the sign-in opens step 2 instead
+     * (trying again would fail the same way).
+     */
+    fun resumeRun() {
+        val kind = run.kind
+        if (kind == "build" && tooOld) return
+        if (run.target.isNotEmpty()) choices.target = run.target
+        if (run.source.isNotEmpty()) choices.source = run.source
+        if (kind == "prepare" && run.failed && Wording.needsStep2(run.error)) {
+            reset(HOME, TARGET, SIGNIN)
+            return
+        }
+        retry()
+        if (kind == "prepare") reset(*downloadStack()) else reset(HOME, BUILD)
+    }
+
+    /** Home's Start over: end the unfinished run (its downloads stay) and begin at step 1. */
+    fun startOver() {
+        Engine.cancel(context)
+        stalled = false
+        scope.launch {
+            delay(900)
+            run = withContext(Dispatchers.Default) { Engine.run(context) }
+            reset(HOME, TARGET)
         }
     }
 
@@ -253,7 +327,8 @@ class PatcherModel private constructor(val context: Context) {
     fun startDownload() {
         if (!choices.unityConsent) return           // the "I agree" box of step 3 is the only place that sets it
         if (moving != null) return                  // earlier files are still moving to Download/K2C_Patcher
-        if (run.running && (run.kind == "prepare" || SystemClock.elapsedRealtime() < startingUntil)) return   // a second tap
+        // A second tap. A stalled run is no obstacle: a new start replaces it.
+        if (run.running && !stalled && (run.kind == "prepare" || SystemClock.elapsedRealtime() < startingUntil)) return
         val source = choices.source.ifEmpty { "local" }
         Engine.start(context, choices.target, source, Engine.DOWNLOAD_STAGES, test)
         starting()
@@ -270,7 +345,7 @@ class PatcherModel private constructor(val context: Context) {
 
     fun startBuild() {
         if (tooOld) return                                      // the buttons are off; this is the second guard
-        if (run.running && run.kind == "build") return          // a second tap
+        if (run.running && !stalled && run.kind == "build") return   // a second tap (a stalled run is replaced)
         if (moving != null) return                  // earlier files are still moving to Download/K2C_Patcher
         val source = choices.source.ifEmpty { "local" }
         Engine.start(context, choices.target, source, null, test)
@@ -278,13 +353,14 @@ class PatcherModel private constructor(val context: Context) {
         reset(HOME, BUILD)
     }
 
-    /** Try a failed run again from where it stopped. */
+    /** Try a failed run again, or take up one that was killed, from where it stopped. */
     fun retry() {
-        if (run.running) return                                 // a second tap
+        if (run.running && !stalled) return                     // a second tap
         if (run.kind == "build" && tooOld) return               // a build again: not by a patcher too old to build
         Engine.resume(context)
         startedFrom = signature(run)
         startingUntil = SystemClock.elapsedRealtime() + 3000
+        stalled = false
         run = run.copy(status = "running", error = "")
     }
 
@@ -302,7 +378,7 @@ class PatcherModel private constructor(val context: Context) {
             if (done.matches) {
                 withContext(Dispatchers.IO) { DepotImport.accept(context) }
                 choices.checkBypassed = false
-                prepared = false
+                checkDownloads()
             }
             copy.finish(done)
         }
@@ -313,7 +389,7 @@ class PatcherModel private constructor(val context: Context) {
         scope.launch {
             withContext(Dispatchers.IO) { DepotImport.accept(context) }
             choices.checkBypassed = true
-            prepared = false
+            checkDownloads()
             copy.accepted = true
         }
     }
@@ -344,7 +420,7 @@ class PatcherModel private constructor(val context: Context) {
                 while (SystemClock.elapsedRealtime() < until && (Engine.run(context).live || Engine.run(context).running)) delay(300)
                 Engine.deleteDownloads(context)
             }
-            prepared = false
+            checkDownloads()
             run = withContext(Dispatchers.Default) { Engine.run(context) }
             reset(HOME, TARGET)
         }
@@ -353,7 +429,7 @@ class PatcherModel private constructor(val context: Context) {
     fun deleteDownloads(then: () -> Unit = {}) {
         scope.launch {
             withContext(Dispatchers.IO) { Engine.deleteDownloads(context) }
-            prepared = false
+            checkDownloads()
             then()
         }
     }
@@ -395,7 +471,7 @@ class PatcherModel private constructor(val context: Context) {
         if (run.running || moving != null) return
         scope.launch {
             withContext(Dispatchers.IO) { Engine.deleteItem(context, id) }
-            if (id == "game" || id == "unity" || id == "tools") prepared = false
+            if (id == "game" || id == "unity" || id == "tools") checkDownloads()
             if (id == "work") run = withContext(Dispatchers.Default) { Engine.run(context) }
             refreshRecord()
             refreshStorage()
@@ -407,7 +483,7 @@ class PatcherModel private constructor(val context: Context) {
     fun downloadAgain() {
         scope.launch {
             withContext(Dispatchers.IO) { Engine.useNewGameFolder(context) }
-            prepared = false
+            checkDownloads()
             refreshStorage()
         }
     }

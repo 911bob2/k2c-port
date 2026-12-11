@@ -214,7 +214,11 @@ ready"), what is built and what is installed (`GAME-PATCH`), the DLC of the last
 this build: Norse Lands." or "No DLC in this build."; from its report's `owned_dlc`), and when the
 account now owns other DLC than that build (a build from Steam), one line such as "Your account
 now owns Norse Lands. Build again to add it.", and the next thing to do (Start; Show the build; Show the
-download; Update, Build again, Install or Install again). A second box appears when a newer patcher
+download; Resume and Start over; Update, Build again, Install or Install again). **Update** opens step 5
+only when no download of the last build's target would run again (`Engine.downloadsReady`, the stage
+plan); otherwise it opens step 3. Step 3 says Done by the same test, and step 5 with a download
+missing shows "Some downloads for this build are missing. Step 3 fetches them." and **Go to step 3**:
+a build never downloads. A second box appears when a newer patcher
 exists, when a newer patch needs a newer patcher ("Patch 0.2.0 needs patcher 0.3.0 or newer. You
 have 0.2.0."; the patch is then not downloaded), or, in red with Start, Build again and Update off,
 when the release file says this patcher is too old to build ("This patcher is too old. Get patcher
@@ -335,8 +339,15 @@ the build tools inside (`NOTICES-patcher.txt` and the tool bundle's notices).
 
 The run belongs to the service, not to the screen: the app can be closed, and the notification shows
 the overall progress. If Android kills the process, it restarts the service, which takes the run up
-from `state.json`. Where the app opens: a cold start shows the run that is going on (a build on step
-5, a download on step 3), or step 2 when a sign-in was lost; a tap on a notification opens what it
+from `state.json`. Where the app opens: always the home screen. A run that failed, or one whose
+process died and the service has not come back for 2 s (the app was force-stopped or crashed, or
+the phone restarted: "The build is paused"), is never taken up by the app: the home card offers
+**Resume** (the run goes on from where it stopped, on its own screen, with the answers it was started
+with) and **Start over**, which first asks "Start over?" ("This deletes the unfinished build and what
+it made so far. Your downloads stay.", or for a download "This ends the unfinished download. What was
+downloaded so far stays on the phone.") and then opens step 1. After an ordinary kill Android starts
+the service again by itself and the run goes on, as before. Only step 5's measurement (a few
+seconds) is taken up by the app, on step 5. A tap on a notification opens what it
 is about. Coming back to the app from elsewhere never moves the player to another screen. After
 Android closed the app, the screens the player had open come back.
 
@@ -348,8 +359,9 @@ app does not end it. While Steam waits for the player (the approval or a code), 
 service (`SignInService`, type `specialUse`) shows "Steam sign-in is open" and keeps the process
 alive; a tap on it opens step 2. The app looks for the approval for as long as Steam keeps the
 request open, and gives up after 15 minutes with "Steam's sign-in request ran out of time. Sign in
-again." If Android closes the app anyway, the next start opens step 2 with "Android closed the
-patcher while you were away, so the sign-in was lost. Sign in again; Steam sends a new request."
+again." If Android closes the app anyway, the next start says on the home screen, and again on
+step 2 (the notice's link **Sign in again**), "Android closed the patcher while you were away, so
+the sign-in was lost. Sign in again; Steam sends a new request."
 Every visit to step 2 reads the kept sign-in again: if a download found it expired (and deleted
 it), the screen says "Steam no longer accepts the kept sign-in. Sign in again." instead of showing
 a sign-in that is gone. The download signs in again with the kept token whenever the connection of
