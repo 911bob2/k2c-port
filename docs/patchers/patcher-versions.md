@@ -197,7 +197,7 @@ wins over an older download, and a changed or broken download is never built. Th
 named `GAME-PATCH` with the bundle's patch version: the version name and code come from the
 bundle's `shell.json` and code, as on the phone.
 
-**Requests** (rule 5 of `CLAUDE.md`): the PC patcher's requests are the version check's GET of
+**Requests** (rule 5 of `CONTRIBUTING.md`): the PC patcher's requests are the version check's GET of
 `release.json` (above), the bundle's GET and, without a signature in the release file, the GET of
 `<bundle url>.sig`, both at the addresses the release file names and only after the player asked;
 the tool downloads of its first build (docs/patchers/pc-patcher.md) and the Steam sign-in's
@@ -253,7 +253,7 @@ and the player builds as before. No new request is made for this: it is the same
    - the PC patcher's console: `wizard` and `build` print `error: This patcher is too old. …
      Download: <page>` and end with exit code 1 before the first question or stage; `updates`
      shows the same line. `--no-update-check` (no check for that run) and `updates off` refuse
-     nothing, as rule 5 of `CLAUDE.md` wants the check to be optional.
+     nothing, as rule 5 of `CONTRIBUTING.md` wants the check to be optional.
    A build that is running is never stopped by an answer that comes during it.
 
 `python -m k2c.patchbundle check` refuses a release whose least patcher no release reaches: a

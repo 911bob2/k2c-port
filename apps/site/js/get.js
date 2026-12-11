@@ -57,7 +57,7 @@ function draw(release) {
   if (sample) {
     say(notice, 'No patcher has been released yet. The figures below come from a sample file and are placeholders.');
   } else if (release && (release.experimental === true || release.prerelease === true)) {
-    say(notice, 'Experimental: K2C Port is early and still changing, so expect rough edges. It is free software, and its source code is on GitHub.');
+    say(notice, 'Experimental: K2C Port is early and still changing. Expect rough edges.');
   } else if (missing) {
     say(notice, 'release.json does not list every patcher yet. What it lists is shown below.', true);
   }

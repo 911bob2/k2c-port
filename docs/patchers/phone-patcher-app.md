@@ -171,7 +171,7 @@ shared storage has neither links nor the executable bit, so neither moves. The l
 folder into `Download/K2C_Patcher/game` work: the link lives in private storage. Android 11 and later
 let the app make and read its own files there by path with no permission; a file it did not make
 (an earlier install's, or another app's) it cannot read, and cannot replace under the same name.
-Checked on the Android 16 emulator (device test 10a,): after `adb uninstall` and
+Checked on the Android 16 emulator (device test 10a): after `adb uninstall` and
 a new install the app's own earlier files are unreadable; after an uninstall that keeps the app's
 data (`-k`, what Android offers for this app: `hasFragileUserData`) they stay readable. Android 9
 and 10 could not be tried here (no such system image was available). The
@@ -259,8 +259,8 @@ with which patcher"). The menu leads to Advanced, **Details and log**, and About
      your DLC, go back and sign in with Steam." A build from such a copy enables no DLC
      (`PhoneBuildConfig`), and there is no list to tick.
 3. **Download.** Rows with their own state pill: the game (from Steam, or "The copy you brought to
-   this phone."), Unity's engine parts, the browser tools for a browser build, and, while it
-   happens, unpacking the build tools; a running row shows a bar and "812 of 2,800 MB". The Unity
+   this phone."), Unity's engine parts, and, while it happens, unpacking the build tools
+   (or checking the browser tools); a running row shows a bar and "812 of 2,800 MB". The Unity
    row carries "These files come from Unity under Unity's terms.", a link to the terms and the
    **I agree** box; Download stays disabled until it is ticked, and that box is the only place that
    records the agreement. Android 13 and later ask for notifications here, at the first Download;
@@ -423,7 +423,7 @@ The stages of `pipeline.json`, in order:
 | `calibrate` | `@builtin:calibrate` | compiles the sample file three times and keeps the best time: the device's speed for the estimate |
 | `patch` ... `sign` | `@phonebuild:<stage>` | the ten stages of [phone-patcher-build.md](phone-patcher-build.md): `patch`, `link-managed`, `convert`, `compile` (resumable), `link-native`, `shaders`, `data`, `java`, `package`, `sign`. The app makes its signing key before `sign` |
 | `finish` | `@builtin:finish` | names the signed APK `files/out/k2c-port.apk` and its report `k2c-port.json`, then moves the APK to `Download/K2C_Patcher/k2c-port-<version>.apk` (older ones there are deleted first); the result screen installs that file through `PackageInstaller` |
-| `webtools` | `@builtin:webtools` | browser targets only, in step 3 after `unity`: `python -m k2c.webtools ensure` fetches the libraries of node and binaryen from Termux's package server and checks them (phone-patcher-bundle.md) |
+| `webtools` | `@builtin:webtools` | browser targets only, in step 3 after `unity`: `python -m k2c.webtools ensure` links node and wasm-opt and starts each once to check that its libraries load (phone-patcher-bundle.md) |
 | `web-patch` ... `web-bundle` | `@phoneweb:<stage>` | the eleven stages of [phone-patcher-web.md](phone-patcher-web.md), after `finish` in a run of both; `web-bundle` leaves `files/out/game.k2cweb`, which the end of the run moves to `Download/K2C_Patcher/game.k2cweb` |
 
 `tools` comes before `unity` because the fetch runs under the bundled Python. The game is built

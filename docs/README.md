@@ -83,5 +83,5 @@ Written before the code; the "as built" state is in the documents above.
 
 ## For contributors
 
-`CONTRIBUTING.md` (layout, tests, the guard, wording, how changes to the game are expressed) and
-`CLAUDE.md` (the rules every change follows).
+`CONTRIBUTING.md` (the rules every change follows, layout, tests, the guard, wording, how changes to
+the game are expressed).

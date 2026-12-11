@@ -30,6 +30,7 @@ import hashlib
 import io
 import json
 import os
+import posixpath
 import subprocess
 import sys
 import tarfile
@@ -114,7 +115,10 @@ def deb_members(deb: bytes) -> tarfile.TarFile:
 
 def deb_files(deb: bytes, wanted: dict[str, str]) -> dict[str, bytes]:
     """``{name: bytes}`` for ``wanted`` (name -> path in the package); a path may be a link in the
-    package, which is followed."""
+    package, which is followed. A path the package does not have is looked for under ``name``, the
+    name the programs load, in the same folder: lists from patcher 0.1.1 name the versioned file
+    (``lib/libsqlite3.so.3.54.1``), which a newer build of the package no longer has, while its
+    link ``lib/libsqlite3.so`` is still there."""
     files, links = {}, {}
     with deb_members(deb) as archive:
         for member in archive:
@@ -123,8 +127,7 @@ def deb_files(deb: bytes, wanted: dict[str, str]) -> dict[str, bytes]:
                 files[path] = member
             elif member.issym() or member.islnk():
                 links[path] = member
-        out = {}
-        for name, path in wanted.items():
+        def follow(path: str) -> str:
             for _ in range(8):
                 if path in files or path not in links:
                     break
@@ -133,8 +136,15 @@ def deb_files(deb: bytes, wanted: dict[str, str]) -> dict[str, bytes]:
                 if link.issym() and not target.startswith("/"):
                     target = os.path.normpath(os.path.join(os.path.dirname(path), target)).replace("\\", "/")
                 path = target.lstrip("/").lstrip("./") if link.islnk() or target.startswith("/") else target
+            return path
+
+        out = {}
+        for name, listed in wanted.items():
+            path = follow(listed)
             if path not in files:
-                raise WebToolsError(f"the package has no {wanted[name]}")
+                path = follow(posixpath.join(posixpath.dirname(listed), name))
+            if path not in files:
+                raise WebToolsError(f"the package has no {listed}")
             out[name] = archive.extractfile(files[path]).read()
     return out
 

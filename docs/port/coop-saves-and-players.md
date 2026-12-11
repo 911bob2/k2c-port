@@ -464,7 +464,7 @@ coins, gems and mount into the kingdom's own stores, never create any.
   badly. Safer: the app only writes a request (`k2c.release-seat2` in `shownOracleHints`) that
   D's routine carries out at the next host load, with the game's own code.
 - Risks: read-only listing none. Edits: loadability risk if done by hand; cheating unless strictly
-  conserving; `CLAUDE.md` rules out edits that grant progress, so no free-form editor.
+  conserving; `CONTRIBUTING.md` rules out edits that grant progress, so no free-form editor.
 - **Medium (2-3 days) read-only**; recovery by request **small on top of D**; a real offline
   editor **large (a week or more)** and not recommended.
 

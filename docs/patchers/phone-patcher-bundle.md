@@ -66,24 +66,25 @@ Android's own `dalvikvm` runs the Java tools; nothing of ours is needed for that
 | `sample/calibrate.cpp` | what the `calibrate` stage compiles to measure the device ([phone-patcher-app.md](phone-patcher-app.md)) | |
 | `parts/web/` | the browser target's parts: `mod/` (the browser mod and its plans), `lib/` (our five JavaScript libraries), `page/` (the game page) | 0.8 MiB |
 | `native/fileheap.c` | the file-backed allocator's source; the browser build compiles it on the device with clang and Emscripten's `dlmalloc.c` (phone-patcher-web.md) | 7 KB |
-| `webtools.json` | the list of libraries `node` and `wasm-opt` load that the archive does not have: Termux's package names, versions, addresses, SHA-256 and sizes, written from the same package index as the two programs | 2 KB |
+| `webtools.json` | the two programs the `webtools` stage links and checks; its package list is empty, because their libraries are in `tc/lib` | 1 KB |
 | `bin/` | links: `python3`, `glslangValidator`, `dotnet` | |
 | `tools.json`, `NOTICES.txt` | links to make and the recipe of every tool; the licences | |
 
 Unity's files and the game's are in neither half, and the SDK's `android.jar` is not either.
 
-### Fetched in step 3, only for a browser build
+### The browser build's libraries
 
 `node` and `wasm-opt` need four libraries more than the toolchain brings (`tc/lib` already has
-libc++, OpenSSL and zlib, and Termux's node starts with them). They are not in the APK: an Android
-build never reads them. For a browser build (or "Both"), step 3 runs the built-in `webtools` stage
-(`python -m k2c.webtools ensure`, `Pipeline.runWebTools`): it downloads the packages named in
-`webtools.json` from Termux's own server, checks size and SHA-256, unpacks the libraries into
-`files/webtools/lib`, links `files/webtools/bin/node` and `wasm-opt` to the two programs, starts each
-once with `--version`, and writes `k2c-webtools.json` with every file's hash. Termux keeps only its
-newest builds: when a listed build is gone, the stage reads Termux's current package index and
-takes the newer build if it has the same library names; else it says that a newer patcher is
-needed.
+libc++, OpenSSL and zlib, and Termux's node starts with them). They are in the APK, in `tc/lib`,
+taken from the same Termux package index as the two programs, so the programs and their libraries
+are always tested together. For a browser build (or "Both"), step 3 runs the built-in `webtools`
+stage (`python -m k2c.webtools ensure`, `Pipeline.runWebTools`): it links
+`files/webtools/bin/node` and `wasm-opt` to the two programs and starts each once with `--version`.
+
+Patcher 0.1.1 downloaded these libraries from Termux's server instead. Termux keeps only its
+newest builds, and a build that replaced the listed one (libsqlite 3.54.1 by 3.55.0) stopped that
+step; the reader now takes the library by the name the programs load, so a 0.1.1 patcher with a
+newer patch still works while Termux keeps that name.
 
 | Package (x86_64) | Version | Download | Licence |
 |---|---|---:|---|

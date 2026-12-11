@@ -62,7 +62,7 @@ The engine still writes its own analytics session ids to the player-settings reg
 ### What the port itself sends
 
 With the game's own services closed, these are the only requests a port build makes (rule 5 of
-`CLAUDE.md`):
+`CONTRIBUTING.md`):
 
 | Request | When | Where described |
 |---|---|---|
@@ -78,7 +78,7 @@ closed.
 A build enables exactly the DLC app ids the player's own Steam account owns: the phone patcher's
 Steam sign-in writes them to `owned.json`, a copy found through Steam's own manifest lists them
 (`SteamCopy.owned_dlc_app_ids`), and the "download it yourself" route builds the base game
-(`CLAUDE.md`, rule 2). The build records the list in `K2C.Mod.dll` as `K2C.OwnedDlc` metadata.
+(`CONTRIBUTING.md`, rule 2). The build records the list in `K2C.Mod.dll` as `K2C.OwnedDlc` metadata.
 This decides which DLC content the game offers, not campaign progression.
 
 | Patch | What and why | Status |

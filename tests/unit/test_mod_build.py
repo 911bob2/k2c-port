@@ -55,7 +55,7 @@ def _plan(path: Path) -> dict:
 class NoDlcSwitch(unittest.TestCase):
     def test_the_command_line_has_no_way_to_name_dlc(self):
         # The DLC list comes from the player's own copy (default_inputs) or from a patcher's call to
-        # build_patched with the sign-in's licences; the command line cannot name one (CLAUDE.md, rule 2).
+        # build_patched with the sign-in's licences; the command line cannot name one (CONTRIBUTING.md, rule 2).
         source = Path(mod.__file__).read_text(encoding="utf-8")
         self.assertNotIn("--owned-dlc", source)
         self.assertNotIn('"--dlc"', source)

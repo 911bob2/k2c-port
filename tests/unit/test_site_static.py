@@ -325,10 +325,41 @@ class SitePages(unittest.TestCase):
     def test_the_home_page_says_what_is_needed_and_what_it_is_not(self):
         page = parse(PAGES["index.html"])
         self.assertIn("What you need", page.headings)
-        self.assertIn("What it is not", page.headings)
         words = page.words()
         for fact in ("Steam", "Android 9", "Windows", "fan project", "ships no game files"):
             self.assertIn(fact, words)
+
+    def test_few_choices(self):
+        # The home page has no account part; the account page signed out is one panel with two
+        # forms (one shown at a time) and the other ways as links; the Play page's cloud saves are
+        # one line.
+        home = parse(PAGES["index.html"])
+        self.assertNotIn("cloud", {a.get("id") for _, a in home.tags})
+        self.assertFalse(any(tag == "script" for tag, _ in home.tags), "the home page runs no script")
+        account = (SITE / "account.html").read_text(encoding="utf-8")
+        panel = account[account.index('<section id="signed-out"'):]
+        panel = panel[:panel.index("</section>")]
+        self.assertEqual(panel.count("<form"), 2)
+        self.assertNotIn("<section", panel[1:])
+        for link in ('id="show-register" href="#register"', 'id="local" href="play/"'):
+            self.assertIn(link, panel)
+        play = PLAY.read_text(encoding="utf-8")
+        self.assertRegex(play, r'<p id="play-cloud"[^>]*>')
+        for tag, attributes in parse(PAGES["account.html"]).tags:
+            if attributes.get("id") in ("sessions", "devices"):
+                self.assertEqual(tag, "tbody")
+        self.assertIn('<details class="more" id="more">', account)
+
+    def test_what_the_server_keeps_is_said_once(self):
+        # The FAQ says it; the home and account pages link there instead of repeating it.
+        self.assertIn("privacy", {a.get("id") for _, a in parse(PAGES["faq.html"]).tags})
+        for name, path in PAGES.items():
+            words = parse(path).words()
+            with self.subTest(page=name):
+                self.assertEqual(words.count("a hash of its password"), 1 if name == "faq.html" else 0)
+                self.assertEqual(words.count("overwritten after 30 MB"), 1 if name == "faq.html" else 0)
+        for name in ("index.html", "account.html"):
+            self.assertIn("faq.html#privacy", [a.get("href") for a, _ in parse(PAGES[name]).links], name)
 
     def test_the_patcher_page(self):
         page = parse(PAGES["get.html"])

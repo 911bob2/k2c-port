@@ -2,8 +2,10 @@
 // The account page (docs/services/accounts.md, "Pages" and "The API").
 //
 // It asks GET /config (no cookie) and GET /me; then shows one of three things: the server keeps
-// no accounts; signed out (sign in, create an account, play without one); signed in (the account,
-// its cloud saves, linked devices, signed-in browsers, password, deletion). Every change to the
+// no accounts; signed out (one panel: Sign in, or Create an account at #register, with Play
+// without an account as a link to the Play page); signed in (the account, its cloud saves and
+// Link a phone, password and deletion, and under "More" linked devices and signed-in browsers).
+// Every change to the
 // cloud save names the revision this page last read (If-Match), or If-None-Match: * when the
 // cloud held none; when the cloud moved on (412) the person chooses which save stays. A save's
 // summary is written by whoever uploaded it and is untrusted: it goes in with textContent only.
@@ -52,14 +54,30 @@ async function start() {
 function signedOut() {
   $('signed-in').hidden = true;
   $('signed-out').hidden = false;
-  const open = settings.registration === 'open';
-  $('register').hidden = !open;
-  $('register-closed').hidden = open;
   $('local-chosen').hidden = choice() !== 'local';
-  const goal = location.hash === '#register' && open ? $('register-name') : null;
-  if (goal) goal.focus();
-  else if (location.hash === '#sign-in') $('sign-in-name').focus();
+  panel(true);
 }
+
+// The one signed-out panel: the register form at #register (when registration is open), the
+// sign-in form otherwise. The links between them only change the address's fragment.
+function panel(focus) {
+  if (!settings || $('signed-out').hidden) return;
+  const open = settings.registration === 'open';
+  const register = open && location.hash === '#register';
+  $('auth-title').textContent = register ? 'Create an account' : 'Sign in';
+  $('sign-in').hidden = register;
+  $('register').hidden = !register;
+  $('show-register').hidden = register || !open;
+  $('show-sign-in').hidden = !register;
+  $('register-closed').hidden = open || location.hash !== '#register';
+  quiet($('sign-in-notices'));
+  quiet($('register-notices'));
+  if (!focus) return;
+  if (register) $('register-name').focus();
+  else if (location.hash === '#sign-in' || location.hash === '#register') $('sign-in-name').focus();
+}
+
+window.addEventListener('hashchange', () => panel(true));
 
 async function signedIn() {
   $('signed-out').hidden = true;
@@ -68,6 +86,7 @@ async function signedIn() {
   $('account-role').textContent = ROLES[me.role] || me.role;
   $('password-user').value = me.account;
   $('users').hidden = me.role !== 'admin';
+  setPasswordForm(false);
   usage();
   await Promise.all([loadSaves(), loadDevices(), loadSessions()]);
 }
@@ -163,7 +182,7 @@ $('register').addEventListener('submit', async (event) => {
     if (afterSignIn()) return;
     await start();
     $('account-name').focus();
-    tell(notices, `The account ${n} is made, and this browser is signed in. Link a game or the Play page below to keep cloud saves.`);
+    tell(notices, `The account ${n} is made, and this browser is signed in.`);
     return;
   }
   if (result.code === 'name_taken' || result.code === 'bad_name') {
@@ -183,12 +202,9 @@ $('register').addEventListener('submit', async (event) => {
   }), true);
 });
 
-$('local').addEventListener('click', () => {
-  choose('local');
-  $('local-chosen').hidden = false;
-  tell(notices, 'This browser plays without an account. Your kingdoms stay on your devices; the site asks this server nothing for them.');
-  notices.focus();
-});
+// The choice is kept in this browser only; the link then opens the Play page, which asks the
+// server nothing.
+$('local').addEventListener('click', () => choose('local'));
 
 $('sign-out').addEventListener('click', async (event) => {
   const result = await busy(event.currentTarget, () => api('DELETE', '/session'));
@@ -240,6 +256,7 @@ function kingdomRows(revision) {
 function drawSaves() {
   $('cloud').hidden = !current;
   $('empty').hidden = !!current;
+  $('delete-saves-part').hidden = !current;
   if (!current) return;
   const rows = $('kingdoms');
   const list = kingdomRows(current);
@@ -426,6 +443,7 @@ $('delete-saves').addEventListener('click', async () => {
 // ---- linked devices and link codes ------------------------------------------------------------
 
 const devicesNotices = $('devices-notices');
+const linkNotices = $('link-notices');
 let codeTimer = null;
 
 async function loadDevices() {
@@ -470,11 +488,11 @@ function hideCode() {
 }
 
 $('link-phone').addEventListener('click', async (event) => {
-  quiet(devicesNotices);
+  quiet(linkNotices);
   const result = await busy(event.currentTarget, () => api('POST', '/link-codes'));
   if (ended(result)) return;
   if (!result.ok || !result.data) {
-    tell(devicesNotices, problem(result), true);
+    tell(linkNotices, problem(result), true);
     return;
   }
   $('code-value').textContent = result.data.code;
@@ -488,7 +506,7 @@ $('link-phone').addEventListener('click', async (event) => {
   codeTimer = setTimeout(async () => {
     hideCode();
     await loadDevices();
-    say(devicesNotices, 'The code has run out. Make a new one when the phone is ready.');
+    say(linkNotices, 'The code has run out. Make a new one when the phone is ready.');
   }, Math.max(0, until.getTime() - Date.now()));
 });
 
@@ -498,7 +516,7 @@ $('code-cancel').addEventListener('click', async (event) => {
   hideCode();
   await loadDevices();
   $('link-phone').focus();
-  say(devicesNotices, result.ok ? 'The code no longer works.' : problem(result), !result.ok);
+  say(linkNotices, result.ok ? 'The code no longer works.' : problem(result), !result.ok);
 });
 
 // ---- signed-in browsers ---------------------------------------------------------------------------
@@ -541,6 +559,18 @@ async function endSession(session, control) {
 
 // ---- password ---------------------------------------------------------------------------------------
 
+// The form stays folded until it is asked for.
+function setPasswordForm(open) {
+  $('password-form').hidden = !open;
+  $('change-password').hidden = open;
+  $('change-password').setAttribute('aria-expanded', String(open));
+}
+
+$('change-password').addEventListener('click', () => {
+  setPasswordForm(true);
+  $('current').focus();
+});
+
 $('password-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const region = $('password-notices');
@@ -557,8 +587,9 @@ $('password-form').addEventListener('submit', async (event) => {
   if (result.ok) {
     currentInput.value = '';
     next.value = '';
+    setPasswordForm(false);
     await Promise.all([loadDevices(), loadSessions()]);
-    tell(region, 'The password is changed. Every other browser, linked game and Play page is signed out.');
+    tell(region, 'The password is changed. Every other browser and linked game is signed out.');
     return;
   }
   if (result.code === 'wrong_password') {

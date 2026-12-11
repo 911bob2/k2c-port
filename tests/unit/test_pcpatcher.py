@@ -1030,8 +1030,8 @@ class PackageTests(unittest.TestCase):
         self.assertIn("8.2 + 0.57 + 2.9 + 0.15 = 11.8, so **about 12 GB free**", doc)
         places = {
             "k2c/pcpatcher.py": r"Needs about (\d+) GB free",
-            "apps/site/get.html": r"Windows, 64-bit\. .*?Needs about (\d+) GB of free disk space",
-            "apps/site/index.html": r"To build on a PC: Windows, 64-bit, and about (\d+) GB of free disk space",
+            # The site says it on the Patcher page only; the home page links there.
+            "apps/site/get.html": r"64-bit Windows\. .*?Needs about (\d+) GB of free disk space",
             "docs/user-guide-pc.md": r"Windows, 64-bit, and about (\d+) GB of free disk space",
         }
         for name, pattern in places.items():

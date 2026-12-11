@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "note": "The patcher's stages, in order. '@builtin:<name>' is done by the app itself (source: the game copy, from this device or from Steam; tools: unpack the build tools of the APK; unity: Unity's parts for the run's target, fetched from Unity once the player has agreed; calibrate: measure this device's speed for the estimate; finish: the APK under the name the result screen installs). '@phonebuild:<stage>' runs one stage of the build's Python under the bundled tools: python -m k2c.phonebuild stage <stage> --config <file> (docs/patchers/phone-patcher-build.md). The weights are the stages' shares of the overall bar, from the times measured on the reference device. '@phoneweb:<stage>' runs one stage of the browser build the same way: python -m k2c.phoneweb stage <stage> --config <file>, the same settings file (docs/patchers/phone-patcher-web.md); 'webtools' fetches the libraries of its programs from Termux, only for a browser build. A run for both targets runs the Android stages, then the browser's. 'inputs' names what a stage reads besides the stages it needs (game, patch, tools, abi, options, device) and 'outputs' the files that hold its results across runs: a stage whose inputs, needs and outputs are unchanged since it last ended well is not run again (StagePlan.java). A stage without 'outputs' always runs.",
+  "note": "The patcher's stages, in order. '@builtin:<name>' is done by the app itself (source: the game copy, from this device or from Steam; tools: unpack the build tools of the APK; unity: Unity's parts for the run's target, fetched from Unity once the player has agreed; calibrate: measure this device's speed for the estimate; finish: the APK under the name the result screen installs). '@phonebuild:<stage>' runs one stage of the build's Python under the bundled tools: python -m k2c.phonebuild stage <stage> --config <file> (docs/patchers/phone-patcher-build.md). The weights are the stages' shares of the overall bar, from the times measured on the reference device. '@phoneweb:<stage>' runs one stage of the browser build the same way: python -m k2c.phoneweb stage <stage> --config <file>, the same settings file (docs/patchers/phone-patcher-web.md); 'webtools' links the browser build's programs and checks that they start, only for a browser build. A run for both targets runs the Android stages, then the browser's. 'inputs' names what a stage reads besides the stages it needs (game, patch, tools, abi, options, device) and 'outputs' the files that hold its results across runs: a stage whose inputs, needs and outputs are unchanged since it last ended well is not run again (StagePlan.java). A stage without 'outputs' always runs.",
   "stages": [
     {
       "id": "source",
@@ -67,7 +67,7 @@
     },
     {
       "id": "webtools",
-      "title": "Get the browser tools",
+      "title": "Check the browser tools",
       "weight": 1,
       "resumable": false,
       "targets": [

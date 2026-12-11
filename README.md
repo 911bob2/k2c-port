@@ -18,7 +18,7 @@ us.
   keep your kingdoms as cloud saves (`docs/services/accounts.md`); without one everything stays on
   your device and the game asks the server nothing about saves.
 
-Source: https://github.com/911bob2/k2c-port. K2C Port is experimental: early and still changing.
+K2C Port is experimental: early and still changing.
 
 ## What you need
 
@@ -110,7 +110,7 @@ python -m k2c web serve                    # the browser build at http://127.0.0
 `--relay wss://your.host` sets the server built into the game. The developer build signs with a
 key in your per-user data folder, which is not the patchers' key: one does not install over the
 other. The browser build is for you; do not put it on a server others can reach. How the pieces
-work: [docs/README.md](docs/README.md).
+work: [the documentation index](docs/README.md).
 
 **Building a release.** `build_release.bat --test-signing` (on Windows; `python -m k2c release` with
 the same arguments elsewhere) makes the phone patcher APK for arm64 and the PC patcher zip in one

@@ -11,14 +11,14 @@ plugins {
 val generated: File = providers.gradleProperty("k2c.generated").orNull?.let { file(it) }
     ?: layout.buildDirectory.dir("k2c").get().asFile
 val abis: List<String> = (providers.gradleProperty("k2c.abis").orNull ?: "x86_64,arm64-v8a").split(",").filter { it.isNotBlank() }
-val patcherVersion: String = providers.gradleProperty("k2c.version").orNull ?: "0.1.1"
+val patcherVersion: String = providers.gradleProperty("k2c.version").orNull ?: "0.1.2"
 val patcherCode: Int = (providers.gradleProperty("k2c.versionCode").orNull ?: "1").toInt()
 val keyStore: String? = providers.gradleProperty("k2c.keystore").orNull
 val keyPass: String? = providers.gradleProperty("k2c.keystorePassword").orNull
 val signingAlias: String = providers.gradleProperty("k2c.keyAlias").orNull ?: "k2c"
 // The patch this patcher carries, the game version it is for, and the public key (X.509, base64)
 // that a downloaded patch bundle must be signed with. No key: no downloaded patch is accepted.
-val patchVersion: String = providers.gradleProperty("k2c.patchVersion").orNull ?: "0.1.1"
+val patchVersion: String = providers.gradleProperty("k2c.patchVersion").orNull ?: "0.1.2"
 val gameVersion: String = providers.gradleProperty("k2c.gameVersion").orNull ?: "2.5.0"
 val patchKey: String = providers.gradleProperty("k2c.patchKey").orNull ?: ""
 val releaseUrl: String = providers.gradleProperty("k2c.releaseUrl").orNull ?: ""

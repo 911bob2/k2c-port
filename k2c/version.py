@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 
-PATCH_VERSION = "0.1.1"
+PATCH_VERSION = "0.1.2"
 PROTOCOL_VERSION = 1
 RELAY_PROTOCOL = 1
 

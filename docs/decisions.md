@@ -714,9 +714,10 @@ its report) with the game's menu.
   a data folder (`K2C_RELAY_DATA`); then the relay's Go program also serves the account API, with
   one SQLite file. Nothing else needs an account: the patcher downloads, `release.json`, the Play
   page and the relay stay open to everyone (D34 unchanged).
-- Optional on the player's side too. The site's first visit offers **Sign in**, **Create an
-  account** and **Play without an account**; the last choice is kept in the browser and nothing is
-  sent. A game or Play page that was never linked to an account makes no account request.
+- Optional on the player's side too. The account page offers **Sign in**, with **Create an
+  account** and **Play without an account** under it (one panel, no separate choice on the home
+  page); the last choice is kept in the browser and nothing
+  is sent. A game or Play page that was never linked to an account makes no account request.
 - Two roles: **Admin** (cloud saves and the Users page) and **External user**
   (cloud saves). No game file is served to anyone, whatever the role.
 - Visitors register themselves while an admin keeps registration open; admins list, search and

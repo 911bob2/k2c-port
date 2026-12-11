@@ -34,7 +34,7 @@ Each rule says how to check it.
    requests are to the relay and STUN server the player chose, the release file (once a day,
    with a switch to turn it off), the cloud-save API of the server a player linked to (only
    after linking) and, in the phone patcher, Steam and Unity's servers for the player's own
-   downloads and, for a browser build, Termux's package server for 16 MB of open-source tools.
+   downloads.
    No game file is served to anyone, whatever the role. Purchases stay disabled. Check:
    `docs/port/patches.md` lists every network path; a new request needs a line there or in
    `docs/patchers/patcher-versions.md`; a new stored field needs a line in

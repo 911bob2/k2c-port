@@ -123,7 +123,7 @@ game's menu font draws `|` like an `I`, and has no quotes or apostrophes, so no 
 
 The list is closed and no command reaches a general mechanism (no "set", "load", "exec"). Unknown
 commands are still rejected. The console does not touch DLC: a build enables exactly the DLC the
-player's own Steam account owns (`CLAUDE.md`, rule 2), and nothing in the console changes that or
+player's own Steam account owns (`CONTRIBUTING.md`, rule 2), and nothing in the console changes that or
 completes campaign progression; cheat marking and normal progression remain independent of DLC.
 
 ### Cheap to add
@@ -134,7 +134,7 @@ enemies retreat (`enemies.Retreat()`), advance the clock by one hour, no taxes
 (`ConstructionBuildingComponent.AllAutoBuild`, `WorkableTree.AutoChopTrees`), no upgrade
 cooldown (`PayableUpgrade.DebugDisableCooldown`), infinite stamina for the mount. The debug panel's
 progression buttons (deities, items, lands, quests, rulers, steeds) and setting the tech age are outside
-the console's current scope, and no progression command is to be added (`CLAUDE.md`, rule 4).
+the console's current scope, and no progression command is to be added (`CONTRIBUTING.md`, rule 4).
 
 ## The mark
 

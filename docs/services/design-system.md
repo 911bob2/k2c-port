@@ -19,8 +19,7 @@ has to be copied there too; rules only the public pages need go into `public.css
 
 **Every page is a place: sky, a ground line, water.** That is how every screen of the game is
 composed, and it is the only decoration the site has. Content stands in the sky; the ground line
-closes it; what can be ignored lies in the water: the fan notice, which every page carries once
-(the home page in its "What it is not" section instead).
+closes it; what can be ignored lies in the water: the fan notice, which every page carries once.
 
 Three materials, each with one meaning:
 
@@ -148,8 +147,7 @@ the browser player), and the optional accounts' pages `account.html`, `admin.htm
 `set-password.html` and `connect.html` (`docs/services/accounts.md`). Links are relative, so the
 site works under any path and on any static server. Every page but the account pages works
 without JavaScript. `js/get.js` (with the shared `js/site.js`) fills in the patchers' version, size
-and SHA-256 from `release.json`; `js/first-visit.js` asks `/api/v1/config` once on a first visit,
-and never after the visitor chose to play without an account; the account pages' scripts
+and SHA-256 from `release.json`; the account pages' scripts
 (`js/api.js` and one per page) talk to the account API on the same origin. `release.json` in the repository is a sample with placeholder values
 (`"sample": true`); the page says so while it is one.
 

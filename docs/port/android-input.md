@@ -183,7 +183,7 @@ locked-biome refresh, popup focus) run unchanged.
 ## DLC selection and purchases
 
 A build enables exactly the DLC the player's own Steam account owns (`docs/port/patches.md`, "DLC";
-`CLAUDE.md`, rule 2). The touch code leaves the DLC provider and normal campaign progression
+`CONTRIBUTING.md`, rule 2). The touch code leaves the DLC provider and normal campaign progression
 unchanged, and purchases remain disabled.
 
 Tapping select on a DLC biome the build does not include (Pharaoh in the test copy, which

@@ -716,8 +716,7 @@ fun DownloadScreen(model: PatcherModel) {
         },
     ) {
         val sizes = Downloads.forTarget(model.choices.target)
-        Lead((if (sizes.toolsMb > 0) "Three downloads." else "Two downloads.") +
-            " You can leave the app; they continue and resume if interrupted.")
+        Lead("Two downloads. You can leave the app; they continue and resume if interrupted.")
         DownloadRow(
             title = if (steam) "Your game from Steam" else "Your game",
             detail = if (steam) "Mac version, 2.9 GB." else "The copy you brought to this phone.",
@@ -737,11 +736,9 @@ fun DownloadScreen(model: PatcherModel) {
                 Link("Unity's terms", "link_unity_terms") { openLink(context, UNITY_TERMS) }
             }
         }
-        if (sizes.toolsMb > 0) {
-            DownloadRow(
-                title = "Browser tools", detail = "${sizes.toolsMb} MB from Termux's package server (open source: ICU, " +
-                    "c-ares, SQLite, binaryen).", icon = IconGlobe, stage = stage("webtools"), done = finished, tag = "row_webtools",
-            )
+        val webtools = stage("webtools")
+        if (webtools != null && (webtools.status == "running" || webtools.status == "failed")) {
+            DownloadRow("Browser tools", "They are inside this app and are checked once.", IconTools, webtools, false, "row_webtools")
         }
         val tools = stage("tools")
         if (tools != null && (tools.status == "running" || tools.status == "failed")) {

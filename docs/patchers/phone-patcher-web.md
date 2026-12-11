@@ -29,9 +29,8 @@ each other, the memory and storage figures are the ones that carry over to a pho
 | `web-bundle` | `game.k2cweb`, read back whole | Python |
 
 Step 3 fetches, for these targets only, Unity's WebGL player with Emscripten (from Unity's server,
-by byte range out of its installer, `unityfetch`) and the libraries of node and binaryen (from
-Termux's package server, `webtools`). The programs themselves (`libk2cnode.so`,
-`libk2cwasmopt.so`) and the allocator's source are in the app.
+by byte range out of its installer, `unityfetch`). The programs (`libk2cnode.so`,
+`libk2cwasmopt.so`), their libraries and the allocator's source are in the app.
 
 ## Measured inside the app
 

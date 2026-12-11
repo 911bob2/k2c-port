@@ -36,13 +36,12 @@
 
   <main id="main" class="column" tabindex="-1">
     <h1 class="title">Get the patcher</h1>
-    <p>Both patchers build the same game from your copy. Take the one for the device you build on.</p>
+    <p>Both patchers build the same game from your copy. Take the one for the device you build on. The downloads come from the <a href="https://github.com/911bob2/k2c-port/releases">release page on GitHub</a>, built from the <a href="https://github.com/911bob2/k2c-port">source code</a> there.</p>
     <div id="release-notice" role="status"></div>
-    <p>The files are served from the project's <a href="https://github.com/911bob2/k2c-port/releases">release page on GitHub</a>, next to the source code they are built from.</p>
 
     <section class="download" aria-labelledby="android">
       <h2 id="android">Android patcher</h2>
-      <p>An app for your phone. It makes the Android game, the browser file, or both. Needs Android 9 or newer and about 14 GB of free storage (15 GB to make both).</p>
+      <p>An app for your phone. It makes the Android game, the browser file, or both. Needs Android 9 or newer and about 14 GB of free storage, 15 GB for both. On a phone with 4 GB of memory the build can take several hours.</p>
       <div class="parchment">
         <dl class="facts" id="android-figures" hidden>
           <dt>File</dt><dd id="android-file"></dd>
@@ -60,12 +59,12 @@
         <li>Android asks whether your browser may install apps. Tap Settings, turn on Allow from this source, then go back.</li>
         <li>Tap Install.</li>
       </ol>
-      <p>The same switch is under Settings, Apps, Special app access, Install unknown apps. The names differ a little between phone makers. When the patcher installs the game it builds, Android asks the same question for the patcher.</p>
+      <p>The switch is also under Settings, Apps, Special app access, Install unknown apps; the names differ between phone makers. Android asks again, for the patcher, when it installs the game it built.</p>
     </section>
 
     <section class="download" aria-labelledby="pc">
       <h2 id="pc">PC patcher</h2>
-      <p>A program for Windows, 64-bit. It makes the Android game, which you then copy to the phone, the browser file, or both. Needs about 12 GB of free disk space, 21 GB for both. On first run it downloads build tools from Google, Adoptium, Maven Central and Unity: 229 MB for the Android game, 232 MB for the browser file (with an FFmpeg build from its publisher's release page), 419 MB for both.</p>
+      <p>A program for 64-bit Windows. It makes the Android game (you copy it to the phone), the browser file, or both. Needs about 12 GB of free disk space, 21 GB for both. On first run it downloads build tools from Google, Adoptium, Maven Central and Unity, and for the browser file an FFmpeg build from its publisher: 229 MB for the Android game, 232 MB for the browser file, 419 MB for both.</p>
       <div class="parchment">
         <dl class="facts" id="pc-figures" hidden>
           <dt>File</dt><dd id="pc-file"></dd>
@@ -76,7 +75,7 @@
         <p id="pc-none">The file name, version, size and SHA-256 of the current zip are listed in <a href="release.json">release.json</a>.</p>
       </div>
       <div class="actions" id="pc-actions" hidden><a class="plank" id="pc-link" href="release.json">Download the zip</a></div>
-      <p>Unzip it and double-click <code>K2C_Patcher_gui.exe</code> in that folder. Its window has the same five steps as the app; <code>K2C_Patcher_cli.exe</code> beside it is the same patcher on the command line.</p>
+      <p>Unzip it and double-click <code>K2C_Patcher_gui.exe</code>. It has the same five steps as the app. <code>K2C_Patcher_cli.exe</code> is the same patcher on the command line.</p>
     </section>
 
     <section aria-labelledby="check">
@@ -94,7 +93,7 @@
       <ol class="steps">
         <li>
           <h3>What to build</h3>
-          <p>Pick the Android game, the browser file or both. The patcher shows the free space that needs and what you have.</p>
+          <p>Pick the Android game, the browser file or both. The patcher shows the space needed and the space free.</p>
         </li>
         <li>
           <h3>The game</h3>
@@ -102,7 +101,7 @@
         </li>
         <li>
           <h3>Download</h3>
-          <p>The game comes from Steam and 50 to 150 MB of engine parts from Unity, after you agree to Unity's terms. For the browser file, 16 MB of open-source tools also come from Termux's package server. Downloads resume if the connection drops.</p>
+          <p>The game comes from Steam and 50 to 150 MB of engine parts from Unity, after you agree to Unity's terms. Downloads resume if the connection drops.</p>
         </li>
         <li>
           <h3>Server</h3>
@@ -110,7 +109,7 @@
         </li>
         <li>
           <h3>Build</h3>
-          <p>The patcher shows how long the build will take on your device, then builds. Keep the phone on its charger; if Android stops the build, it carries on where it was.</p>
+          <p>The patcher shows how long the build will take on your device, then builds. Keep the phone on its charger. If Android stops the build, it carries on where it stopped.</p>
         </li>
       </ol>
       <p>Then install the game. The patcher offers to export its signing key: keep a copy. Updates must be signed with the same key, or Android makes you uninstall first and your saves are lost.</p>
@@ -118,7 +117,7 @@
 
     <section aria-labelledby="updates">
       <h2 id="updates">Updates</h2>
-      <p>When a new patch is out, the patcher's home screen says so and Update rebuilds only what changed. The game says so once at its title screen. Both ask release.json at most once a day and send nothing else; each has a switch to turn the check off.</p>
+      <p>When a new patch is out, the patcher's home screen says so and Update rebuilds only what changed; the game says so once at its title screen. Both check release.json at most once a day, and each has a switch to turn the check off.</p>
       <p id="patches" hidden></p>
     </section>
   </main>

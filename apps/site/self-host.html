@@ -35,7 +35,7 @@
 
   <main id="main" class="column" tabindex="-1">
     <h1 class="title">Run your own server</h1>
-    <p>Online games meet on a relay: a small server that passes the game's messages between the players who share a join code. Out of the box it keeps no accounts and stores nothing. You can run one for yourself and your friends, and serve this website and your own release.json from it.</p>
+    <p>Online games meet on a relay, a small server that passes messages between the players who share a join code. It stores nothing unless you turn on accounts. You can run one for your friends and serve this website and your own release.json from it.</p>
 
     <section aria-labelledby="need">
       <h2 id="need">What you need</h2>
@@ -77,21 +77,21 @@ curl http://127.0.0.1:8080/healthz</code></pre>
 
     <section aria-labelledby="site">
       <h2 id="site">Serve this website</h2>
-      <p>The relay's image already serves this website. For a folder of your own, run <code>python -m k2c sitebuild &lt;folder&gt;</code> in the repository: it copies <code>apps/site/</code> and the game page the Play page needs, nothing else. Point <code>K2C_RELAY_WEB_ROOT</code> at that folder. On another web server, send the headers listed in <code>docs/services/relay.md</code> under "Headers by path": the Play page needs its own policy.</p>
+      <p>The relay's image already serves this website. For a folder of your own, run <code>python -m k2c sitebuild &lt;folder&gt;</code> in the repository: it copies <code>apps/site/</code> and the game page the Play page needs. Point <code>K2C_RELAY_WEB_ROOT</code> at that folder. On another web server, send the headers listed in <code>docs/services/relay.md</code> under "Headers by path"; the Play page needs its own policy.</p>
       <p>Your own release.json in that folder tells the phone patcher and games built for your server which patch is current. Its format is in <code>docs/patchers/patcher-versions.md</code>.</p>
     </section>
 
     <section aria-labelledby="accounts">
       <h2 id="accounts">Optional accounts for cloud saves</h2>
-      <p>Your server can also keep accounts, for one thing only: cloud saves, so a player's kingdoms follow them between phone and browser. Nobody needs an account to play, to download or to use the relay, and no game files are served to anyone. Accounts stay off until you give the server a data folder.</p>
+      <p>Accounts are only for cloud saves, so a player's kingdoms follow them between phone and browser. Nobody needs one to play, download or use the relay, and no game files are served. Accounts stay off until the server has a data folder.</p>
       <ol>
         <li>In <code>.env</code>, set <code>K2C_RELAY_ORIGIN</code> to your site's address, such as <code>https://relay.example.org</code>. Add <code>K2C_RELAY_REGISTRATION=closed</code> if only admins should create accounts.</li>
         <li>Start with the accounts file as well, which adds the data volume:</li>
       </ol>
 <pre class="command"><code>docker compose -f docker-compose.yml -f docker-compose.accounts.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.accounts.yml exec relay /relay account bootstrap NAME</code></pre>
-      <p>The second command makes the first admin and prints a one-time link to set its password; there is no default account or password. Admins see the Users page: they can search users, create them, send a password reset link, disable, change roles, sign them out and delete them. Everything the server stores is listed in <code>docs/services/accounts.md</code>.</p>
-      <p>The Play page can stay on the same host name. The sign-in cookie is only sent to the account API, and it works only together with a key that the Play page never holds, so a browser file cannot use a player's account. What is left open, such as a fake sign-in form drawn by a hostile browser file, is described in that file too; giving the Play page its own host name (<code>K2C_RELAY_PLAY_HOST</code>) closes most of it.</p>
+      <p>The second command makes the first admin and prints a one-time link to set its password; there is no default account or password. Admins manage accounts on the Users page. What the server stores is listed in <code>docs/services/accounts.md</code>.</p>
+      <p>The Play page can stay on the same host name: the game runs in a sandboxed frame that cannot use the sign-in cookie. A hostile browser file can still draw a fake sign-in form there; with a host name of its own for the Play page (<code>K2C_RELAY_PLAY_HOST</code>) the address bar tells the two apart. The details are in the same file.</p>
     </section>
 
     <section aria-labelledby="patcher">

@@ -8,6 +8,16 @@ Java shell and the build scripts). A built game is named `GAME-PATCH`, for examp
 
 K2C Port is experimental: early and still changing.
 
+## Patcher 0.1.2, patch 0.1.2, game 2.5.0
+
+- **Browser build on the phone:** the step "Get the browser tools" no longer stops when Termux
+  has replaced a library with a newer build ("Termux's newer libsqlite 3.55.0 lacks a library").
+  The phone patcher now carries the browser build's libraries itself, so a browser build downloads
+  nothing from Termux. A 0.1.1 phone patcher gets the fix with the patch update.
+- **Site:** one sign-in panel on the account page, with **Create an account** and **Play without an
+  account** under it; the home page asks nothing of an account, and the Play page says in one line
+  whether cloud saves are on.
+
 ## Patcher 0.1.1, patch 0.1.1, game 2.5.0
 
 First release with published source code.

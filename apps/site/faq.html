@@ -1,6 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Questions people ask; most answers repeat what the home and patcher pages say. Content-Security-Policy: as on
+<!-- Questions people ask.
+     What the server keeps (#privacy) is said here only; other pages link to it. Content-Security-Policy: as on
      index.html. Links to other hosts are listed in tests/unit/test_site_static.py (OUTSIDE_LINKS). -->
 <html lang="en">
 <head>
@@ -10,7 +11,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="data:,">
-<meta name="description" content="Questions about K2C Port: the Google Play version, which copy of the game you need, DLC, and online play.">
+<meta name="description" content="Questions about K2C Port: the Google Play version, which copy of the game you need, DLC, online play and privacy.">
 <title>FAQ - K2C Port</title>
 <link rel="stylesheet" href="design/tokens.css">
 <link rel="stylesheet" href="design/components.css">
@@ -37,39 +38,35 @@
 
     <section aria-labelledby="google-play">
       <h2 id="google-play">I own the game on Google Play. Can I patch it to play online multiplayer?</h2>
-      <p>No. The Google Play version ships with PairIP, a copy protection (DRM), and I don't plan to include patches that bypass DRM.</p>
-      <p>Kingdom Two Crowns is often on sale on Steam for as little as about €2; you can see its price history on <a href="https://steamdb.info/app/701160/">SteamDB</a>. You can also get a Steam key from third-party key shops for about €2. <a href="https://www.allkeyshop.com/blog/buy-kingdom-two-crowns-cd-key-compare-prices/">AllKeyShop</a> compares their prices. I get no commission from them; I like using that site to get games cheaper.</p>
+      <p>No. The Google Play version ships with PairIP, a copy protection (DRM), and the project does not include patches that bypass DRM.</p>
+      <p>Kingdom Two Crowns is often on sale on Steam for as little as about €2; you can see its price history on <a href="https://steamdb.info/app/701160/">SteamDB</a>. You can also get a Steam key from third-party key shops for about €2. <a href="https://www.allkeyshop.com/blog/buy-kingdom-two-crowns-cd-key-compare-prices/">AllKeyShop</a> compares their prices. The project gets no commission from them.</p>
     </section>
 
     <section aria-labelledby="steam">
-      <h2 id="steam">Which copy of the game do I need?</h2>
-      <p>Kingdom Two Crowns on your Steam account. The patcher builds the game from your own copy; nothing of the game is downloaded from this site.</p>
-    </section>
-
-    <section aria-labelledby="dlc">
-      <h2 id="dlc">Do I get the DLC?</h2>
-      <p>The DLC your Steam account owns. Sign in to Steam in the patcher and it includes them.</p>
-    </section>
-
-    <section aria-labelledby="official">
-      <h2 id="official">Is this official?</h2>
-      <p>No. K2C Port is a fan project, not made or endorsed by the makers of Kingdom Two Crowns.</p>
-    </section>
-
-    <section aria-labelledby="source">
-      <h2 id="source">Is K2C Port open source?</h2>
-      <p>Yes. The patchers, the game patch, the server and this website are free software under the GNU Affero General Public License, version 3 or later. The source code is on <a href="https://github.com/911bob2/k2c-port">GitHub</a>, and the patchers on its <a href="https://github.com/911bob2/k2c-port/releases">release page</a> are built from it.</p>
-      <p>It is experimental: early and still changing. Report problems in its <a href="https://github.com/911bob2/k2c-port/issues">issue tracker</a>.</p>
+      <h2 id="steam">Which copy of the game do I need, and do I get the DLC?</h2>
+      <p>Kingdom Two Crowns on your Steam account. Sign in to Steam in the patcher and the build includes the DLC your account owns.</p>
     </section>
 
     <section aria-labelledby="steam-sign-in">
       <h2 id="steam-sign-in">Why does the patcher ask for my Steam sign-in?</h2>
-      <p>To download your copy of the game and the DLC your account owns, straight from Steam, as the Steam app does. The sign-in goes from the patcher to Steam and nowhere else; it is not sent to this site or stored by it. You can skip it: download the game yourself with the Steam console and pick the file instead, which builds the base game without DLC.</p>
+      <p>To download your copy of the game and its DLC from Steam, as the Steam app does. The sign-in goes from the patcher to Steam only; this site never sees it.</p>
+      <p>You can skip it: download the game yourself with the Steam console and pick the file. That builds the base game without DLC.</p>
     </section>
 
     <section aria-labelledby="coop">
       <h2 id="coop">How do I play online with a friend?</h2>
-      <p>One of you hosts and gets a join code of 6 letters and digits, like K7M-P3Q; the other enters it. Games meet on a relay server, k2c.911bob.dev unless you <a href="self-host.html">run your own</a>.</p>
+      <p>One of you hosts and gets a join code of 6 letters and digits, like K7M-P3Q; the other types it in. Games meet on the relay server k2c.911bob.dev, or on <a href="self-host.html">your own</a>.</p>
+    </section>
+
+    <section aria-labelledby="privacy">
+      <h2 id="privacy">What does this server keep about me?</h2>
+      <p>No analytics and no tracking. An account stores its name, a hash of its password, its cloud saves and its sign-in records; no e-mail address, IP address or device identifier. Signing in sets one cookie; without an account the site sets none. After Play without an account, the home page and the Play page ask the server nothing about accounts.</p>
+      <p>The relay's log records rooms opening and closing and, with accounts, account events by name. Addresses in it are shortened to the first three parts of an IPv4 address (the first three groups of IPv6). Join codes, passwords and game data are never logged. The log is overwritten after 30 MB. The proxy in front of the server keeps an ordinary access log.</p>
+    </section>
+
+    <section aria-labelledby="source">
+      <h2 id="source">Is K2C Port open source?</h2>
+      <p>Yes, under the GNU Affero General Public License, version 3 or later: the patchers, the game patch, the server and this website. The source code is on <a href="https://github.com/911bob2/k2c-port">GitHub</a>, and the patchers on its <a href="https://github.com/911bob2/k2c-port/releases">release page</a> are built from it. Report problems in the <a href="https://github.com/911bob2/k2c-port/issues">issue tracker</a>.</p>
     </section>
   </main>
 </div>

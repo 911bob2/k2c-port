@@ -24,6 +24,7 @@ async function start() {
   const me = await api('GET', '/me');
   if (me.status === 401) {
     returnAfterSignIn('connect.html');
+    $('go-register').hidden = settings.registration !== 'open';
     $('sign-in-first').hidden = false;
     return;
   }
@@ -42,6 +43,9 @@ async function start() {
   $('allow').hidden = false;
   $('allow-button').focus();
 }
+
+// "Play without an account" keeps that choice, as on the other pages, then follows its link.
+$('go-local').addEventListener('click', () => choose('local'));
 
 $('allow-button').addEventListener('click', async (event) => {
   const result = await busy(event.currentTarget, () => api('POST', '/play-link'));

@@ -16,7 +16,7 @@
 // The choice dialog and the notices are this page's (dialog.parchment and .notice of the site's
 // design); while the game runs the notices stand over its frame. Text from the server goes in as
 // text.
-import { choice, choose, config, returnAfterSignIn } from '../js/api.js';
+import { choice, config, returnAfterSignIn } from '../js/api.js';
 import * as savesDb from './k2c-saves-db.js';
 
 const TOKEN = 'k2c.cloud.token';
@@ -52,7 +52,6 @@ export class Cloud {
   constructor(show) {
     this.show = show;
     this.mode = 'off';          // off, choose, none, signed-out, session, token
-    this.register = false;      // the server takes new accounts (shown in "choose")
     this.account = '';
     this.asked = 0;             // account requests made (for the tests)
     this.sync = null;
@@ -93,7 +92,6 @@ export class Cloud {
         this.mode = 'none';
       } else {
         this.mode = 'choose';
-        this.register = settings.registration === 'open';
       }
       this.account = '';
     } else if (choice() === 'account') {
@@ -115,37 +113,24 @@ export class Cloud {
   draw() {
     const local = choice() === 'local';
     const words = {
-      choose: 'Optional. Sign in or create an account to keep your kingdoms on this server as cloud saves too, so another phone or browser can carry on. Without an account they are saved in this browser only.',
-      none: '',
-      token: `On, for the account ${this.account || 'you linked'}. The game loads the newest cloud save when it starts and uploads your kingdoms when it saves.`,
-      session: `On: signed in as ${this.account}. The game loads the newest cloud save when it starts and uploads your kingdoms when it saves. Sign out on the account page to stop.`,
-      'signed-out': 'Off: you are signed out. Your kingdoms are saved in this browser; sign in again to keep them as cloud saves too.',
-      off: local
-        ? 'Off: you play without an account, so your kingdoms are saved in this browser only.'
-        : 'Optional. Your kingdoms are saved in this browser. With an account on this server the game also keeps them as cloud saves, so another phone or browser can carry on.',
+      choose: 'Your kingdoms are saved in this browser.',
+      none: 'Your kingdoms are saved in this browser.',
+      token: `Cloud saves are on for ${this.account || 'the linked account'}.`,
+      session: `Cloud saves are on: signed in as ${this.account}.`,
+      'signed-out': 'Cloud saves are off: you are signed out.',
+      off: local ? 'Your kingdoms are saved in this browser; you play without an account.' : 'Your kingdoms are saved in this browser.',
     };
-    $('play-cloud').hidden = this.mode === 'none';
     $('play-cloud-line').textContent = words[this.mode];
+    // At most one way on: Sign in where this page knows the site keeps accounts on its own host,
+    // the connect page where it does not, Stop for a linked token.
     $('play-cloud-sign-in').hidden = this.mode !== 'choose' && this.mode !== 'signed-out';
-    $('play-cloud-register').hidden = this.mode !== 'choose' || !this.register;
-    $('play-cloud-local').hidden = this.mode !== 'choose';
     $('play-cloud-use').hidden = this.mode !== 'off';
     $('play-cloud-stop').hidden = this.mode !== 'token';
-    const row = $('play-cloud-stop').parentElement;
-    row.hidden = Array.from(row.children).every((child) => child.hidden);
   }
 
-  // The section's own buttons: signing in comes back to this page; "Play without an account" is
-  // kept as the site's choice, and nothing more is asked.
+  // Signing in comes back to this page.
   wire() {
-    const back = () => returnAfterSignIn('play/');
-    $('play-cloud-sign-in').addEventListener('click', back);
-    $('play-cloud-register').addEventListener('click', back);
-    $('play-cloud-local').addEventListener('click', () => {
-      choose('local');
-      this.mode = 'off';
-      this.draw();
-    });
+    $('play-cloud-sign-in').addEventListener('click', () => returnAfterSignIn('play/'));
   }
 
   // A link code in the address (a Play host's connect flow): redeemed for a token.

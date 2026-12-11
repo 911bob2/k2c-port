@@ -85,14 +85,16 @@ folder but no origin or no web root.
 
 ## The Play page and cloud saves
 
-On the site's host the Play page uses the site's session. Its **Cloud saves** section stands above
-the file picker, so the choice comes before the 1.7 GB file: a visitor who has not chosen yet is
-offered **Sign in**, **Create an account** (when registration is open) and **Play without an
-account**; signing in or registering on the account page comes back to the Play page. On a server
-without accounts the section is not shown. A player who chose cloud saves and is signed in sees
-**Cloud saves are on** and the Play page syncs with the cookie. `connect.html` says so
-and has nothing to allow. A player who chose "Play without an account" makes no request at all; a
-player who chose accounts but is signed out is offered **Sign in**.
+On the site's host the Play page uses the site's session. One quiet line above the file picker
+says where the kingdoms are kept, with at most one link, so signing in comes before the 1.7 GB
+file: a visitor who has not chosen yet, on a server with accounts, sees **Sign in for cloud saves**
+(the account page, which comes back to the Play page after signing in or registering). A player
+who chose cloud saves and is signed in sees **Cloud saves are on: signed in as ...** and the Play
+page syncs with the cookie; signed out, the line says so and offers Sign in again. A player who
+chose "Play without an account" makes no request at all; the line says so and links
+**Use cloud saves** (`connect.html`). On a server without accounts the line only says the
+kingdoms are saved in this browser. `connect.html` says cloud saves are on for a signed-in player
+and has nothing to allow.
 
 With a **Play host** of its own (below) the Play page cannot use the site's cookie and gets a token
 of its own, which reaches the saves and nothing else:
@@ -166,21 +168,21 @@ checks.
 
 | Page | What it is for |
 | --- | --- |
-| `index.html` | On a first visit, when the server has accounts: **Cloud saves (optional)** with **Sign in**, **Create an account** and **Play without an account**. After a choice it shows one line. |
-| `account.html` | Signed out: Sign in, Create an account (closed registration says so), Play without an account. Signed in: the account, cloud saves (download, restore, delete, load from a file), linked devices with **Link a phone** (a code for the game), sessions, change password, **Sign out**, **Delete this account**; for an admin a link to Users. |
+| `index.html` | No account part and no account request: accounts are reached from the menu's Account entry and from the Play page. |
+| `account.html` | Signed out: one panel, **Sign in** by default; the link **Create an account** turns it into the register form (`#register`, the same panel; closed registration says so), and **Play without an account** is a link that keeps the choice and opens the Play page (a line says when the choice was made already). Signed in: the account's name, role and use, **Sign out**, **Change the password** (the form opens below), for an admin **Users**; **Cloud saves** (download, load from a file, earlier copies to restore) with **Link a phone** (a code for the Android game); folded under **Linked devices and signed-in browsers**: the linked games and Play pages, the signed-in browsers and **Delete the cloud saves**; then **Delete this account**. |
 | `admin.html` | Users (admins only): search, filter by role and state, sort; a row opens its details; Create (role defaults to External user); reset password (a one-time link shown once); disable or enable; change role; sign out everywhere; delete (type the exact name); the registration switch. |
 | `set-password.html` | A one-time link from an admin, a reset or the bootstrap command: set the password, then signed in. |
-| `connect.html` | The Play page's way to cloud saves (above): on the same host it says they are on once signed in; with a Play host it links the Play page. |
+| `connect.html` | The Play page's way to cloud saves (above): on the same host it says they are on once signed in; with a Play host it links the Play page. Signed out it offers **Sign in**, with Create an account and **Play without an account** (keeps the choice, then the Play page) as links. |
 
-Their scripts are `js/api.js` (shared), `js/first-visit.js`, `js/account-page.js`, `js/admin-page.js`,
+Their scripts are `js/api.js` (shared), `js/account-page.js`, `js/admin-page.js`,
 `js/set-password.js` and `js/connect.js`.
 
 The choice "Play without an account" is kept in this browser's own storage (`localStorage`
 `k2c.accounts`, the value `local`), never in a cookie, and nothing is sent. The pages ask
-`GET /api/v1/config` (no cookie, no identifier) to learn whether the server has accounts: the home
-page and the Play page only on a visit before a choice was made, the account pages when they are
-opened. `python -m k2c web serve`, which keeps no accounts, answers it with `{"accounts":false}`. After
-"Play without an account" the home page asks nothing.
+`GET /api/v1/config` (no cookie, no identifier) to learn whether the server has accounts: the Play
+page only on a visit before a choice was made, the account pages when they are opened. The home
+page asks nothing. `python -m k2c web serve`, which keeps no accounts, answers it with
+`{"accounts":false}`.
 
 ## The API
 
@@ -333,7 +335,10 @@ command makes one.
   commands); `internal/config`; `internal/web` (`/api/` with and without accounts, the account pages' opener policy).
 - `tests/integration/test_site_accounts.py` (headless Chrome against the relay built from the tree,
   `K2C_RUN_WEB=1`): the pages' flows (register, sign in, an admin creating, disabling and deleting a
-  user, the first-visit choice with no account request after "Play without an account");
+  user, the account page's one signed-out panel switching between Sign in and Create an account,
+  the home page making no account request, the Play page offering one Sign in link before the file,
+  and no account request after "Play without an account" on the account or connect page, which
+  then open the Play page);
   `PlayCloud`: signed in once, a new tab and a restarted browser stay signed in, the Play page finds
   a save in the old IndexedDB layout and uploads it, a save the game frame writes reaches the Play
   page's IndexedDB and the cloud, survives a reload of the frame and comes back in a second browser,

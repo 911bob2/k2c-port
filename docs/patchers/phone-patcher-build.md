@@ -120,7 +120,7 @@ None of the PC build's modules was edited. `k2c/phonebuild.py` wraps or replaces
 Device: emulator AVD `test_patcher` as the low-end profile: x86_64, Android 16 (API 36), 4 cores,
 4 GB RAM (`MemTotal` 3.83 GiB, zram swap 2.87 GiB), 4 KB pages. Target ABI `x86_64`, so the game
 runs natively there. Configuration: `jobs` 3, `memory_mb` 1800, `low_memory` true, graphics
-`vulkan`, the DLC the test copy's own Steam manifest lists (rule 2 of `CLAUDE.md`; test builds
+`vulkan`, the DLC the test copy's own Steam manifest lists (rule 2 of `CONTRIBUTING.md`; test builds
 are the base game), no relay address baked in.
 
 **The emulator's cores are the PC's** (a 12-core desktop CPU) at full speed. The times say what the

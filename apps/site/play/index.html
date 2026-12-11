@@ -71,22 +71,15 @@
   <div class="column">
     <h1 class="title" id="play-title" tabindex="-1">Play in the browser</h1>
     <main id="play-root" aria-labelledby="play-title">
-      <p>Pick the browser file your patcher made. The file stays on this computer; it is never uploaded.</p>
+      <p>Pick the browser file your patcher made. It stays on this computer and is never uploaded.</p>
       <noscript><p class="notice notice--failed">The game needs JavaScript, which is off in this browser.</p></noscript>
 
       <div id="play-status" role="status" tabindex="-1"></div>
 
-      <section id="play-cloud" aria-labelledby="play-cloud-title">
-        <h2 id="play-cloud-title">Cloud saves</h2>
-        <p id="play-cloud-line">Optional. Your kingdoms are saved in this browser. With an account on this server the game also keeps them as cloud saves, so another phone or browser can carry on.</p>
-        <div class="actions">
-          <a id="play-cloud-sign-in" class="plank plank--coin" href="../account.html#sign-in" hidden>Sign in</a>
-          <a id="play-cloud-register" class="plank" href="../account.html#register" hidden>Create an account</a>
-          <button id="play-cloud-local" class="plank" type="button" hidden>Play without an account</button>
-          <a id="play-cloud-use" class="plank" href="../connect.html">Use cloud saves</a>
-          <button id="play-cloud-stop" class="plank" type="button" hidden>Stop cloud saves in this browser</button>
-        </div>
-      </section>
+      <p id="play-cloud" class="quiet"><span id="play-cloud-line">Your kingdoms are saved in this browser.</span>
+        <a id="play-cloud-sign-in" href="../account.html#sign-in" hidden>Sign in for cloud saves</a>
+        <a id="play-cloud-use" href="../connect.html" hidden>Use cloud saves</a>
+        <button id="play-cloud-stop" class="link-button" type="button" hidden>Stop cloud saves in this browser</button></p>
 
       <section id="play-kept" aria-labelledby="play-kept-title" hidden>
         <h2 id="play-kept-title">Kept on this computer</h2>
@@ -129,12 +122,12 @@
         <div class="actions">
           <button id="play-start" class="plank plank--coin" type="button">Play</button>
           <button id="play-keep" class="plank" type="button" hidden>Keep on this computer</button>
-          <button id="play-check" class="plank" type="button">Check the file</button>
         </div>
+        <p class="other"><button id="play-check" class="link-button" type="button">Check the file</button></p>
       </section>
 
 
-      <p class="quiet">Save your kingdoms to a file now and then from the game's menu: a browser can delete a site's data when the disk runs low.</p>
+      <p class="quiet">A browser can delete a site's data when the disk runs low: save your kingdoms to a file from the game's menu now and then.</p>
       <p class="quiet">Only open browser files you made with the K2C Port patcher.</p>
 
       <dialog id="play-remove-dialog" class="parchment" aria-labelledby="play-remove-title">

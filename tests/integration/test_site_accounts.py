@@ -8,8 +8,10 @@ the web root ``python -m k2c sitebuild`` writes, the origin ``http://localhost:<
 account is made up and lives only in that file. The pages are driven as a person would: fields
 filled, buttons pressed.
 
-* FirstVisit: the home page offers Sign in, Create an account and Play without an account; after
-  "Play without an account" the home page and the Play page make no account request.
+* FirstVisit: the home page makes no account request; the Play page offers one Sign in link
+  before the file; the account page signed out is one panel (Sign in, Create an account in the
+  same panel), and its "Play without an account" link, like connect.html's, keeps the choice and
+  opens the Play page, which then makes no account request.
 * Accounts: registering, a wrong password, signing out and in again; the bootstrap command's link
   sets the first admin's password; the admin creates an account (role External user by default),
   its owner sets the password with the one-time link, the admin disables it (its session ends),
@@ -156,51 +158,33 @@ class AccountsBase(unittest.TestCase):
 
 
 class FirstVisit(AccountsBase):
-    def test_the_choice_and_no_account_requests_after_it(self):
+    def test_the_home_page_asks_nothing(self):
         chrome = self.chrome("first")
-        self.open(chrome, self.site, self.visible(chrome, "cloud"))
-        self.assertIn("Cloud saves (optional)", self.text(chrome, "#cloud-title"))
-        self.assertEqual([re.sub(r"\s+", " ", t) for t in chrome.run(
-            "Array.from(document.querySelectorAll('#cloud .plank')).map(p => p.textContent)")],
-            ["Sign in", "Create an account", "Play without an account"])
+        self.open(chrome, self.site)
+        self.assertIsNone(chrome.run("document.getElementById('cloud')"), "no account part on the home page")
+        self.assertEqual(self.api_requests(chrome), [])
         self.assert_clean(chrome)
-        # Only the configuration was asked, without a cookie.
-        self.assertEqual(self.api_requests(chrome), [self.site + "api/v1/config"])
         self.shot(chrome, "home-first-visit")
-        self.press(chrome, "#cloud-local")
-        chrome.wait(self.visible(chrome, "cloud-line"), 10)
-        self.assertEqual(chrome.run("localStorage.getItem('k2c.accounts')"), "local")
-        # From now on the home page asks nothing.
-        self.open(chrome, self.site, self.visible(chrome, "cloud-line"))
-        self.assertFalse(chrome.run("!document.getElementById('cloud').hidden"))
-        self.assertEqual(self.api_requests(chrome), [])
-        self.shot(chrome, "home-after-choice")
-        # The Play page of a player without an account makes no account request either.
-        self.open(chrome, self.site + "play/", "!!window.k2cPlay && document.readyState === 'complete'")
-        self.assertEqual(chrome.run("location.host"), f"localhost:{self.port}")
-        self.assertEqual(self.api_requests(chrome), [])
-        self.assertEqual(chrome.run("k2cPlay.cloud.status().mode"), "off")
-        self.assertEqual(chrome.run("k2cPlay.cloud.status().asked"), 0)
-        self.assert_clean(chrome)
-        self.shot(chrome, "play-without-account")
 
-
-    def test_the_play_page_offers_an_account_before_the_file(self):
+    def test_the_play_page_offers_sign_in_before_the_file(self):
         chrome = self.chrome("play-first")
         self.open(chrome, self.site + "play/", "!!window.k2cPlay && k2cPlay.cloud.status().mode === 'choose'")
-        shown = chrome.run("Array.from(document.querySelectorAll('#play-cloud .plank'))"
+        shown = chrome.run("Array.from(document.querySelectorAll('#play-cloud a, #play-cloud button'))"
                            ".filter(p => !p.hidden).map(p => p.textContent.trim())")
-        self.assertEqual(shown, ["Sign in", "Create an account", "Play without an account"])
-        # The choice comes before the file is picked.
+        self.assertEqual(shown, ["Sign in for cloud saves"], "one link, no row of choices")
+        # Signing in comes before the file is picked.
         self.assertTrue(chrome.run("!!(document.getElementById('play-cloud').compareDocumentPosition("
                                    "document.getElementById('play-pick')) & Node.DOCUMENT_POSITION_FOLLOWING)"))
         # Only the configuration was asked, without a cookie.
         self.assertEqual(self.api_requests(chrome), [self.site + "api/v1/config"])
         self.assert_clean(chrome)
         self.shot(chrome, "play-first-visit")
-        # Create an account from there: the account page sends the player back to the Play page, signed in.
-        self.press(chrome, "#play-cloud-register")
-        chrome.wait(self.visible(chrome, "register"), 30, "the register form")
+        # Sign in leads to the account page's panel; Create an account turns it into the register
+        # form, and registering sends the player back to the Play page, signed in.
+        self.press(chrome, "#play-cloud-sign-in")
+        chrome.wait("location.pathname === '/account.html' && " + self.visible(chrome, "sign-in"), 30, "the sign-in panel")
+        self.press(chrome, "#show-register")
+        chrome.wait(self.visible(chrome, "register"), 10, "the register form in the same panel")
         self.fill(chrome, {"register-name": "fern", "register-password": PASSWORD, "register-again": PASSWORD})
         self.press(chrome, "#register button[type=submit]")
         chrome.wait("location.pathname === '/play/' && !!window.k2cPlay && k2cPlay.cloud.status().mode === 'session'",
@@ -209,15 +193,55 @@ class FirstVisit(AccountsBase):
         self.assertEqual(chrome.run("localStorage.getItem('k2c.accounts')"), "account")
         self.shot(chrome, "play-signed-in")
 
-    def test_play_without_an_account_from_the_play_page(self):
-        chrome = self.chrome("play-local")
-        self.open(chrome, self.site + "play/", "!!window.k2cPlay && k2cPlay.cloud.status().mode === 'choose'")
-        self.press(chrome, "#play-cloud-local")
-        chrome.wait("k2cPlay.cloud.status().mode === 'off'", 10)
+    def test_the_account_page_is_one_panel(self):
+        chrome = self.chrome("account-panel")
+        self.open(chrome, self.site + "account.html", self.visible(chrome, "signed-out"))
+        self.assertTrue(chrome.run(self.visible(chrome, "sign-in")))
+        self.assertFalse(chrome.run(self.visible(chrome, "register")))
+        self.assertEqual(self.text(chrome, "#auth-title"), "Sign in")
+        self.assertEqual(chrome.run("document.querySelectorAll('#signed-out form:not([hidden])').length"), 1)
+        self.assertFalse(chrome.run(self.visible(chrome, "local-chosen")))
+        self.shot(chrome, "account-sign-in-panel")
+        self.press(chrome, "#show-register")
+        chrome.wait(self.visible(chrome, "register") + " && " + "document.getElementById('sign-in').hidden", 10,
+                    "the same panel as the register form")
+        self.assertEqual(self.text(chrome, "#auth-title"), "Create an account")
+        self.assertEqual(chrome.run("document.querySelectorAll('#signed-out form:not([hidden])').length"), 1)
+        self.shot(chrome, "account-register")
+        self.press(chrome, "#show-sign-in")
+        chrome.wait(self.visible(chrome, "sign-in"), 10, "back to Sign in")
+
+    def test_play_without_an_account_from_the_account_page(self):
+        # The link keeps the choice and opens the Play page, which then asks nothing.
+        chrome = self.chrome("account-local")
+        self.open(chrome, self.site + "account.html", self.visible(chrome, "signed-out"))
+        self.press(chrome, "#local")
+        chrome.wait("location.pathname === '/play/' && !!window.k2cPlay && document.readyState === 'complete'",
+                    30, "the Play page after Play without an account")
         self.assertEqual(chrome.run("localStorage.getItem('k2c.accounts')"), "local")
+        self.assertEqual(self.api_requests(chrome), [])
+        self.assertEqual(chrome.run("k2cPlay.cloud.status().mode"), "off")
+        self.assertEqual(chrome.run("k2cPlay.cloud.status().asked"), 0)
         self.assertIn("without an account", self.text(chrome, "#play-cloud-line"))
-        # Opened again, the page asks nothing.
+        self.assert_clean(chrome, allowed=("401",))
+        self.shot(chrome, "play-without-account")
+        # Opened again, the Play page asks nothing either.
         self.open(chrome, self.site + "play/", "!!window.k2cPlay && document.readyState === 'complete'")
+        self.assertEqual(self.api_requests(chrome), [])
+        self.assertEqual(chrome.run("k2cPlay.cloud.status().asked"), 0)
+        # Back on the account page, the choice is said and signing in is still offered.
+        self.open(chrome, self.site + "account.html", self.visible(chrome, "signed-out"))
+        self.assertTrue(chrome.run(self.visible(chrome, "local-chosen")))
+        self.assertTrue(chrome.run(self.visible(chrome, "sign-in")))
+        self.shot(chrome, "account-local-chosen")
+
+    def test_play_without_an_account_from_the_connect_page(self):
+        chrome = self.chrome("connect-local")
+        self.open(chrome, self.site + "connect.html", self.visible(chrome, "sign-in-first"))
+        self.press(chrome, "#go-local")
+        chrome.wait("location.pathname === '/play/' && !!window.k2cPlay && document.readyState === 'complete'",
+                    30, "the Play page after Play without an account")
+        self.assertEqual(chrome.run("localStorage.getItem('k2c.accounts')"), "local")
         self.assertEqual(self.api_requests(chrome), [])
         self.assertEqual(chrome.run("k2cPlay.cloud.status().asked"), 0)
 

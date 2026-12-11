@@ -1974,7 +1974,7 @@ class RealBuildInTheApp(unittest.TestCase):
     not clear the app's data): ``files/depot`` (the game's macOS copy) and ``files/unity`` (Unity's
     parts as ``k2c.unityfetch`` lays them out; with K2C_PATCHER_UNITY_FETCH=1 they are fetched from
     Unity instead, which is what a player's device does). The build is of the base game: a copy put
-    into the app's storage enables no DLC (rule 2 of ``CLAUDE.md``: no fixed DLC list is passed to a
+    into the app's storage enables no DLC (rule 2 of ``CONTRIBUTING.md``: no fixed DLC list is passed to a
     build).
     Installing the result and playing it is done by hand (phone-patcher-app.md) (docs/patchers/phone-patcher-app.md).
     """

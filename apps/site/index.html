@@ -14,12 +14,11 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" href="data:,">
-<meta name="description" content="K2C Port builds Kingdom Two Crowns for Android and the browser, with online co-op, from your own copy of the game on Steam.">
+<meta name="description" content="K2C Port builds Kingdom Two Crowns for Android or the browser, with online co-op, from your own copy on Steam.">
 <title>K2C Port: Kingdom Two Crowns on Android and in the browser</title>
 <link rel="stylesheet" href="design/tokens.css">
 <link rel="stylesheet" href="design/components.css">
 <link rel="stylesheet" href="design/public.css">
-<script type="module" src="js/first-visit.js"></script>
 </head>
 <body class="place">
 <a class="skip plank" href="#main">Skip to the text</a>
@@ -39,45 +38,20 @@
 
   <main id="main" class="column" tabindex="-1">
     <h1 class="title title--large">K2C Port</h1>
-    <p class="lead">K2C Port turns your own copy of Kingdom Two Crowns from Steam into an Android game or a browser game, with online co-op. You make it yourself with the K2C Port patcher, on your phone or on a PC. Nothing of the game is downloaded from this site.</p>
-    <p>K2C Port is free and open-source software, and it is experimental: early, still changing, with rough edges. The source code is on <a href="https://github.com/911bob2/k2c-port">GitHub</a>.</p>
+    <p class="lead">K2C Port builds Kingdom Two Crowns for Android or the browser, with online co-op, from your own copy on Steam. You run the K2C Port patcher on your phone or PC; this site has no game files.</p>
+    <p>K2C Port is experimental free software. The source code is on <a href="https://github.com/911bob2/k2c-port">GitHub</a>.</p>
     <div class="actions">
       <a class="plank plank--coin" href="get.html">Get the patcher</a>
       <a class="plank" href="play/">Play in the browser</a>
     </div>
 
-    <section id="cloud" aria-labelledby="cloud-title" hidden>
-      <h2 id="cloud-title">Cloud saves (optional)</h2>
-      <p>This server can keep your kingdoms as cloud saves, so another phone or browser can carry on where you left off. That needs an account here: a name and a password, no e-mail address. Without one, everything stays on your own devices.</p>
-      <div class="actions">
-        <a class="plank" href="account.html#sign-in">Sign in</a>
-        <a class="plank" href="account.html#register">Create an account</a>
-        <button class="plank" type="button" id="cloud-local">Play without an account</button>
-      </div>
-    </section>
-    <p id="cloud-line" class="quiet" role="status" hidden></p>
-
     <section aria-labelledby="need">
       <h2 id="need">What you need</h2>
       <ul>
-        <li>Kingdom Two Crowns on your Steam account. The build includes exactly the DLC that account owns.</li>
-        <li>To build on a phone: Android 9 or newer and about 14 GB of free storage (15 GB to make both). On a phone with 4 GB of memory the build can take several hours.</li>
-        <li>To build on a PC: Windows, 64-bit, and about 12 GB of free disk space. The PC patcher makes the Android game, which you copy to the phone, the browser file, or both (about 21 GB for both).</li>
-        <li>To play: an Android phone with a 64-bit (arm64) processor, or a computer with a current web browser for the browser game.</li>
+        <li>Kingdom Two Crowns on your Steam account. The build includes the DLC that account owns.</li>
+        <li>To build: a phone with Android 9 or newer, or a 64-bit Windows PC. The <a href="get.html">Patcher page</a> lists the free space each needs.</li>
+        <li>To play: an Android phone with a 64-bit (arm64) processor, or a current web browser.</li>
       </ul>
-    </section>
-
-    <section aria-labelledby="not">
-      <h2 id="not">What it is not</h2>
-      <p>K2C Port is a fan project. It is not made or endorsed by Raw Fury, Fury Studios or anyone else behind Kingdom Two Crowns.</p>
-      <p>It ships no game files. The game's code, pictures and sounds come from your copy and stay on your phone or computer. Without the game on Steam there is nothing to build.</p>
-    </section>
-
-    <section aria-labelledby="online">
-      <h2 id="online">Online play and this server</h2>
-      <p>Co-op games meet on a relay server through a join code of 6 letters and digits, like K7M-P3Q. The game is set to k2c.911bob.dev; you can <a href="self-host.html">run your own</a> instead.</p>
-      <p>This site runs no analytics and no tracking. Accounts are optional and only for cloud saves. A server that keeps them stores an account's name, a hash of its password, its cloud saves and its sign-in records, and nothing else: no e-mail address, no address of yours, no device identifier. Signing in sets one cookie, for the sign-in only; without an account the site sets none, and your games make no account request.</p>
-      <p>The relay's log records rooms opening and closing and, on a server with accounts, account events by the account's name, with addresses shortened to the first three parts of an IPv4 address (the first three groups of IPv6), never join codes, passwords or game data, and is overwritten after 30 MB. The proxy in front of the server keeps an ordinary access log.</p>
     </section>
   </main>
 </div>
@@ -85,7 +59,8 @@
 <div class="ground"></div>
 
 <footer class="water">
-  <p>Free software under the GNU Affero General Public License, version 3 or later. <a href="https://github.com/911bob2/k2c-port">Source code</a>.</p>
+  <p>K2C Port is a fan project, not made or endorsed by Raw Fury, Fury Studios or anyone else behind Kingdom Two Crowns. It ships no game files.</p>
+  <p>Free software under the GNU Affero General Public License, version 3 or later. No analytics, no tracking: <a href="faq.html#privacy">what this server keeps</a>.</p>
 </footer>
 
 </body>

@@ -127,16 +127,16 @@ data class TestSwitches(
  * What step 3 fetches for a target besides the game: Unity's files (named, with the bytes read
  * from Unity's server: only the wanted pieces of its installers, as `python -m k2c.unityfetch fetch
  * --target <target> --report` counted them in `bytes_downloaded`, 2026-12-08; `plan` gives a few MB
- * less, before the fetcher groups the ranges) and, for a browser build, the libraries of its
- * programs from Termux's package server (the tool bundle's webtools.json, 15.8 MB).
+ * less, before the fetcher groups the ranges). The browser build's programs and their libraries
+ * are inside the app.
  */
-data class Downloads(val unityWhat: String, val unityMb: Int, val toolsMb: Int) {
+data class Downloads(val unityWhat: String, val unityMb: Int) {
     companion object {
         fun forTarget(target: String): Downloads = when (target) {
             "web" -> Downloads("Unity's IL2CPP tools, its WebGL player with Emscripten, and the sound library of its Android player",
-                148, 16)
-            "both" -> Downloads("Unity's IL2CPP tools, its Android player, and its WebGL player with Emscripten", 152, 16)
-            else -> Downloads("Unity's IL2CPP tools and its Android player", 51, 0)
+                148)
+            "both" -> Downloads("Unity's IL2CPP tools, its Android player, and its WebGL player with Emscripten", 152)
+            else -> Downloads("Unity's IL2CPP tools and its Android player", 51)
         }
     }
 }

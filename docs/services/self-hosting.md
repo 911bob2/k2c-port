@@ -244,7 +244,7 @@ them on:
 
 Proxy settings stay as above; the account API is at `/api/v1/` on the same hosts. The server
 writes a log line for account events with the account's name and the address shortened to /24 or
-/48; tell your players so (the site's home page says it).
+/48; tell your players so (the site says it in the FAQ, under "What does this server keep about me?").
 
 ## 5. What players type
 

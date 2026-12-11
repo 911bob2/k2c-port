@@ -417,15 +417,15 @@ final class Pipeline {
         return state.target == null || state.target.isEmpty() ? "android" : state.target;
     }
 
-    /** Where the browser target's libraries are fetched to (k2c/webtools.py). */
+    /** Where the browser target's program links are made (k2c/webtools.py). */
     static File webToolsDir(Context context) {
         return new File(context.getFilesDir(), "webtools");
     }
 
     /**
-     * The libraries the browser build's programs load, fetched from Termux's package server
-     * (only for a browser build): {@code python -m k2c.webtools ensure}. What is there and correct
-     * is not fetched again; then node and wasm-opt are started once to see that they load.
+     * The browser build's programs (only for a browser build): {@code python -m k2c.webtools ensure}
+     * links node and wasm-opt, whose libraries are in the app's tool folder, and starts each once to
+     * see that they load. A tool bundle of patcher 0.1.1 still lists libraries to fetch from Termux.
      */
     private int runWebTools(StageDef def, RunState.Stage stage, Writer log) throws IOException {
         Tools.prepare(workDir);

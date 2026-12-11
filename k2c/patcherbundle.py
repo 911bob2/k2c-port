@@ -71,8 +71,8 @@ EXECUTABLES = {
     "libk2cglslang.so": ("glslang", "bin/glslang"),
 }
 #: The browser target's programs (Termux builds), in the APK beside the others: name -> path in
-#: the packages. The libraries they load that the tool archive lacks are not in the APK: the app
-#: fetches them from Termux in step 3, only for a browser build (``webtools.json``, k2c/webtools.py).
+#: the packages. The libraries they load that the tool archive lacks go into ``tc/lib`` with them, so
+#: a browser build downloads nothing from Termux (``webtools.json`` lists no package to fetch).
 WEB_EXECUTABLES = {"libk2cnode.so": "bin/node", "libk2cwasmopt.so": "bin/wasm-opt"}
 WEB_PACKAGES = ("nodejs-lts", "binaryen")
 #: The licences of the packages the browser target reads (Termux's index names none; these are the
@@ -119,8 +119,10 @@ LICENCES = {
     "rtc": ("libk2c_rtc.so, the port's direct-connection library (its own notices are in the game's APK)", "",
             "AGPL-3.0-or-later with the licences of what it links in", ""),
     "k2c": ("the port's build scripts (k2c)", "", "AGPL-3.0-or-later", ""),
-    "web": ("Node.js and binaryen's wasm-opt (Termux builds), for the browser build", "",
-            "MIT (Node.js, with the licences of its bundled parts); Apache-2.0 (binaryen)",
+    "web": ("Node.js and binaryen's wasm-opt with their ICU, c-ares and SQLite libraries (Termux builds), "
+            "for the browser build", "",
+            "MIT (Node.js, with the licences of its bundled parts; c-ares); Apache-2.0 (binaryen); "
+            "Unicode-3.0 (ICU); public domain (SQLite)",
             "https://packages.termux.dev/apt/termux-main"),
 }
 
@@ -885,12 +887,14 @@ def collect(abi: str, phone_tools: Path = PHONE_TOOLS, parts: dict | None = None
         if f"tc/lib/{name}" not in have:           # one library folder for everything Termux built
             add("glslang", f"tc/lib/{name}", library)
 
-    # -- the browser target: node and wasm-opt here, the list of their libraries to fetch --
+    # -- the browser target: node and wasm-opt, and the libraries they load that tc/lib lacks --
     say(f"bundle {abi}: node and wasm-opt (Termux)")
     have = {path[len("tc/lib/"):]: data for path, data, _ in entries if path.startswith("tc/lib/")}
-    programs, fetch_list, packages = web_tools(abi, phone_tools, have)
+    programs, libraries, fetch_list, packages = web_tools(abi, phone_tools, have)
     executables.update(programs)
     components["web"] = {"files": 0, "bytes": 0, "packages": packages}
+    for name, data in sorted(libraries.items()):
+        add("web", f"tc/lib/{name}", data)
     add("web", "webtools.json", json.dumps(fetch_list, indent=1).encode("utf-8"))
 
     # -- the Java tools, as dex, and the signature jar of Android's API they compile against --
@@ -925,12 +929,12 @@ def collect(abi: str, phone_tools: Path = PHONE_TOOLS, parts: dict | None = None
             "missing": missing}
 
 
-def web_tools(abi: str, phone_tools: Path = PHONE_TOOLS, have: dict | None = None) -> tuple[dict, dict, list]:
-    """The browser target's programs for the APK (``WEB_EXECUTABLES``), the list of the libraries
-    they load that the tool archive does not hold as the same file (``webtools.json``: where each
-    package is on Termux's server, its SHA-256, size and licence, and which of its files to keep
-    under which name), and the packages read. One index serves both, so the programs and the
-    libraries the app fetches are always from the same set of Termux's packages."""
+def web_tools(abi: str, phone_tools: Path = PHONE_TOOLS, have: dict | None = None) -> tuple[dict, dict, dict, list]:
+    """The browser target's programs for the APK (``WEB_EXECUTABLES``), the libraries they load
+    that the tool archive does not hold as the same file (name -> bytes, for ``tc/lib``), the
+    ``webtools.json`` the app's check reads (the programs to link; no package to fetch), and the
+    packages read. One index serves all of them, so the programs and their libraries are always
+    from the same set of Termux's packages, and nothing is fetched on the phone."""
     from . import phonetools
     names = ABIS[abi]
     have = have or {}
@@ -942,26 +946,23 @@ def web_tools(abi: str, phone_tools: Path = PHONE_TOOLS, have: dict | None = Non
             raise BundleError(f"Termux's packages have no {source}")
         programs[target] = data
     needed = library_closure(list(programs.values()), web.library)
-    by_package: dict[str, dict] = {}
+    libraries: dict[str, bytes] = {}
+    owners: set[str] = set(WEB_PACKAGES)
     for name, data in sorted(needed.items()):
         if have.get(name) == data:
             continue                                    # the tool archive's own copy is the same file
-        real = web.resolve(f"lib/{name}")
-        package = web.owner[real]
-        entry = next(item for item in web.packages if item["name"] == package)
-        item = by_package.setdefault(package, {
-            "name": package, "version": entry["version"], "url": f"{phonetools.TERMUX_REPO}/{entry['filename']}",
-            "sha256": entry["sha256"], "size": entry["bytes"],
-            "license": entry["license"] or WEB_LICENCES.get(package, "see the package"), "files": {}})
-        item["files"][name] = phonetools.TERMUX_PREFIX + real
+        if name in have:
+            raise BundleError(f"tc/lib/{name} of the toolchain is not the file node and wasm-opt load")
+        libraries[name] = data
+        owners.add(web.owner[web.resolve(f"lib/{name}")])
     fetch = {"format": 1, "publisher": "Termux (packages.termux.dev)", "repo": phonetools.TERMUX_REPO,
-             "arch": names["termux"], "abi": abi, "packages": [by_package[name] for name in sorted(by_package)],
+             "arch": names["termux"], "abi": abi, "packages": [],
              "programs": {name: WEB_EXECUTABLES[name] for name in sorted(WEB_EXECUTABLES)},
-             "download_bytes": sum(item["size"] for item in by_package.values())}
+             "download_bytes": 0}
     read = [{"name": item["name"], "version": item["version"], "bytes": item["bytes"],
              "license": item["license"] or WEB_LICENCES.get(item["name"], "")}
-            for item in web.packages if item["name"] in WEB_PACKAGES]
-    return programs, fetch, read
+            for item in web.packages if item["name"] in owners]
+    return programs, libraries, fetch, read
 
 
 def notices(components: dict) -> str:

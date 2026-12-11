@@ -4,3 +4,6 @@
 *.bat text eol=crlf
 *.png binary
 *.jar binary
+# Local files, left out of every public copy (git archive).
+CLAUDE.md export-ignore
+AGENTS.md export-ignore

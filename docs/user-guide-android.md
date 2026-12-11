@@ -113,7 +113,6 @@ You can delete the zip from the phone after the check.
 - **Engine parts from Unity**: about 50 MB (about 150 MB for a browser build or Both). **These
   files come from Unity under Unity's terms.** Read **Unity's terms**, tick **I agree**, then tap
   **Download**.
-- **Browser tools**, for a browser build or Both only: about 16 MB from Termux's package server.
 
 Use Wi-Fi. On Android 13 and later the app asks at the first **Download** whether it may show
 notifications; with them on, the progress shows while you are away.

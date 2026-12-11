@@ -101,6 +101,22 @@ class WebTools(unittest.TestCase):
         entry = next(item for item in report["packages"] if item["name"] == "c-ares")
         self.assertEqual((entry["version"], entry["replaced"]), ("1.35", "1.34"))
 
+    def test_a_list_naming_the_old_versioned_file_takes_the_newer_builds_link(self):
+        # Patcher 0.1.1 lists the versioned file; Termux replaced libsqlite 3.54.1 with 3.55.0.
+        old = make_deb({"lib/libsqlite3.so.3.54.1": b"sqlite 3.54.1"}, {"lib/libsqlite3.so": "libsqlite3.so.3.54.1"})
+        newer = make_deb({"lib/libsqlite3.so.3.55.0": b"sqlite 3.55.0"}, {"lib/libsqlite3.so": "libsqlite3.so.3.55.0"})
+        self.listing["packages"].append(self.item("libsqlite", "3.54.1", old,
+                                                  {"libsqlite3.so": PREFIX + "lib/libsqlite3.so.3.54.1"}))
+        (self.tools / webtools.LIST_NAME).write_text(json.dumps(self.listing), encoding="utf-8")
+        self.served["https://repo.example/pool/libsqlite_3.55.0.deb"] = newer
+        index = {"libsqlite": {"Package": "libsqlite", "Version": "3.55.0", "Filename": "pool/libsqlite_3.55.0.deb",
+                               "SHA256": hashlib.sha256(newer).hexdigest(), "Size": str(len(newer))}}
+        with mock.patch.object(webtools, "termux_index", return_value=index):
+            report = self.ensure()
+        self.assertEqual((self.out / "lib" / "libsqlite3.so").read_bytes(), b"sqlite 3.55.0")
+        entry = next(item for item in report["packages"] if item["name"] == "libsqlite")
+        self.assertEqual((entry["version"], entry["replaced"]), ("3.55.0", "3.54.1"))
+
     def test_a_newer_build_without_the_library_needs_a_newer_patcher(self):
         newer = make_deb({"lib/libcares.so.3": b"cares 3"})
         del self.served[self.listing["packages"][1]["url"]]

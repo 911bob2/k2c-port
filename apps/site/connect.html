@@ -44,35 +44,33 @@
 
     <section id="none" aria-labelledby="none-title" hidden>
       <h2 id="none-title">No accounts on this server</h2>
-      <p>This server keeps no accounts and no saves. The Play page keeps your kingdoms in this browser; save them to a file from the game's menu now and then.</p>
+      <p>This server keeps no accounts and no saves. The Play page keeps your kingdoms in this browser.</p>
       <div class="actions"><a class="plank" href="play/">Back to Play</a></div>
     </section>
 
     <section id="sign-in-first" aria-labelledby="sign-in-first-title" hidden>
       <h2 id="sign-in-first-title">Sign in first</h2>
-      <p>Cloud saves need an account on this server. Sign in, or create one, and you come back here.</p>
-      <div class="actions">
-        <a class="plank plank--coin" href="account.html#sign-in" id="go-sign-in">Sign in</a>
-        <a class="plank" href="account.html#register" id="go-register">Create an account</a>
-        <a class="plank" href="play/">Play without an account</a>
-      </div>
+      <p>Cloud saves need an account on this server. After you sign in or create one, you come back here.</p>
+      <div class="actions"><a class="plank plank--coin" href="account.html#sign-in" id="go-sign-in">Sign in</a></div>
+      <p class="other">
+        <a href="account.html#register" id="go-register">Create an account</a>
+        <a href="play/" id="go-local">Play without an account</a>
+      </p>
     </section>
 
     <section id="on" aria-labelledby="on-title" hidden>
       <h2 id="on-title">Cloud saves are on</h2>
       <p id="on-for"></p>
-      <p>The Play page uses this sign-in: the game loads the newest cloud save when it starts and uploads your kingdoms when it saves. You stay signed in on this browser until you sign out on the account page.</p>
+      <p>The Play page uses this browser's sign-in: the game loads the newest cloud save when it starts and uploads your kingdoms when it saves.</p>
       <div class="actions"><a class="plank plank--coin" href="play/" id="on-back">Back to Play</a></div>
     </section>
 
     <section id="allow" aria-labelledby="allow-title" hidden>
       <h2 id="allow-title">Let the Play page keep cloud saves?</h2>
       <p id="allow-for"></p>
-      <p>The Play page gets a token that reads and writes this account's cloud saves, nothing else: it cannot sign in, change the password or delete the account. It shows up under Linked games and Play pages on the account page, where you can remove it.</p>
-      <div class="actions">
-        <button class="plank plank--coin" type="button" id="allow-button">Allow</button>
-        <a class="plank" href="play/">Not now</a>
-      </div>
+      <p>The Play page can then read and write this account's cloud saves, and nothing more. It is listed under Linked games and Play pages on the account page, where you can remove it.</p>
+      <div class="actions"><button class="plank plank--coin" type="button" id="allow-button">Allow</button></div>
+      <p class="other"><a href="play/">Not now</a></p>
     </section>
   </main>
 </div>

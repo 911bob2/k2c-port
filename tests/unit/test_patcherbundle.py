@@ -249,6 +249,40 @@ class Libraries(unittest.TestCase):
         with self.assertRaises(patcherbundle.BundleError):
             patcherbundle.library_closure([fake_elf(["libmissing.so.7"])], {}.get)
 
+    def test_the_browser_programs_libraries_ship_in_the_bundle_and_nothing_is_fetched(self):
+        files = {"bin/node": fake_elf(["libicuuc.so.79", "libz.so.1"]), "bin/wasm-opt": fake_elf(["libbinaryen.so"]),
+                 "lib/libicuuc.so.79.1": fake_elf([]), "lib/libz.so.1": fake_elf([]), "lib/libbinaryen.so": fake_elf([])}
+        links = {"lib/libicuuc.so.79": "lib/libicuuc.so.79.1"}
+        owner = {"lib/libicuuc.so.79.1": "libicu", "lib/libz.so.1": "zlib", "lib/libbinaryen.so": "binaryen"}
+
+        class Prefix:
+            def __init__(self, *args):
+                self.owner = owner
+                self.packages = [{"name": name, "version": "1", "bytes": 1, "license": ""}
+                                 for name in ("nodejs-lts", "binaryen", "libicu", "zlib", "unrelated")]
+
+            def resolve(self, path):
+                return links.get(path, path) if links.get(path, path) in files else None
+
+            def read(self, path):
+                real = self.resolve(path)
+                return files.get(real) if real else None
+
+            def library(self, name):
+                return self.read(f"lib/{name}")
+
+        have = {"libz.so.1": files["lib/libz.so.1"]}                       # the toolchain's own copy
+        with unittest.mock.patch.object(patcherbundle, "TermuxPrefix", Prefix):
+            programs, libraries, fetch, read = patcherbundle.web_tools("x86_64", Path("unused"), have)
+        self.assertEqual(sorted(programs), ["libk2cnode.so", "libk2cwasmopt.so"])
+        self.assertEqual(sorted(libraries), ["libbinaryen.so", "libicuuc.so.79"])
+        self.assertEqual((fetch["packages"], fetch["download_bytes"]), ([], 0))
+        self.assertEqual(sorted(item["name"] for item in read), ["binaryen", "libicu", "nodejs-lts"])
+        # A toolchain library of the same name but other bytes would shadow the programs' own.
+        with unittest.mock.patch.object(patcherbundle, "TermuxPrefix", Prefix), \
+                self.assertRaises(patcherbundle.BundleError):
+            patcherbundle.web_tools("x86_64", Path("unused"), {"libz.so.1": b"another build"})
+
 
 class Recipes(unittest.TestCase):
     def setUp(self):
