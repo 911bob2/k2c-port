@@ -81,6 +81,9 @@ You download the Mac version of the game with Steam on a computer and bring it t
    - Linux, in a terminal: `steam steam://open/console`
 2. In the console, type this and wait for "Depot download complete" (about 2.9 GB):
    `download_depot 701160 701162 8192917642263231940`
+   If you downloaded an earlier version this way before, delete the folder `app_701160` (step 3
+   says where) first: when Steam updates an earlier download, it can leave old bytes at the end of
+   files that got smaller, and the patcher then finds that 2 files differ.
 3. Steam prints the folder it saved to, `depot_701162`. Usually:
    - Windows: `C:\Program Files (x86)\Steam\steamapps\content\app_701160\depot_701162`
    - Mac: `~/Library/Application Support/Steam/steamapps/content/app_701160/depot_701162`

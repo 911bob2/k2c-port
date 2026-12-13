@@ -26,7 +26,7 @@ python -m unittest tests.unit.test_patcherapp tests.unit.test_patcherbundle test
 python -m k2c.patcherbundle parts                          # once per game version: the parts only a PC can make
 python -m k2c.patcherbundle build --abi x86_64             # the tool bundle (programs and one archive)
 python -m k2c patcherapp --tools --abi x86_64              # the APK with the build tools inside
-python -m k2c patcherapp --depot-list DEPOT --game-version 2.5.3   # k2c/data/depot-<manifest>.json from a game copy
+python -m k2c patcherapp --depot-list DEPOT --game-version 2.5.3 --steam-manifest STEAM/depotcache/701162_<manifest>.manifest   # k2c/data/depot-<manifest>.json from a copy that matches Steam's manifest
 K2C_PATCHER_APP=1 K2C_DEVICE=emulator-5554 python -m unittest tests.integration.test_patcher_app -v
 K2C_PATCHER_APP=1 K2C_PATCHER_TOOLS=1 K2C_PATCHER_REAL=1 K2C_DEVICE=emulator-5554 \
     python -m unittest tests.integration.test_patcher_app.RealBuildInTheApp -v    # the real build; needs the game copy in the app

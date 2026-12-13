@@ -481,6 +481,24 @@ def fake_depot(root: Path, version: str = "2.5.0") -> Path:
 
 
 class SourceTests(unittest.TestCase):
+    def test_the_parts_are_made_only_from_a_copy_that_matches_the_pinned_list(self):
+        from unittest import mock
+        from k2c import patcherapp
+        with tempfile.TemporaryDirectory() as folder:
+            depot = fake_depot(Path(folder) / "copy")
+            data_dir = Path(folder) / "data"
+            data_dir.mkdir()
+            (data_dir / "depot-7.json").write_text(json.dumps(patcherapp.depot_list(depot, "2.5.0", "7")), encoding="utf-8")
+            with mock.patch.object(patcherapp, "DATA_DIR", data_dir), mock.patch.object(patcherapp, "GAME_MANIFEST", "7"):
+                self.assertEqual(pcpatcher.pinned_list_problems(depot), [])
+                # Old bytes left at the end of a file that got smaller, and a missing file.
+                level = depot / "KingdomTwoCrowns.app" / "Contents" / "Resources" / "Data" / "level0"
+                level.write_bytes(b"level" * 100 + b"left over")
+                (depot / "KingdomTwoCrowns.app" / "Contents" / "Info.plist").unlink()
+                self.assertEqual(pcpatcher.pinned_list_problems(depot),
+                                 ["KingdomTwoCrowns.app/Contents/Info.plist",
+                                  "KingdomTwoCrowns.app/Contents/Resources/Data/level0"])
+
     def test_the_list_holds_the_files_the_build_reads_and_no_others(self):
         depot = fake_depot(Path(tempfile.mkdtemp()))
         expected = pcpatcher.make_expected(depot)

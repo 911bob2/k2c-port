@@ -833,6 +833,84 @@ class DepotList(unittest.TestCase):
             self.assertEqual(listed["bytes"], 9)
             self.assertEqual(listed["manifest"], "7")
 
+    @staticmethod
+    def steam_manifest_bytes(files: dict, manifest: int = 7, encrypted: bool = False) -> bytes:
+        """A made-up Steam depot manifest: a folder entry, then each file's name, size and SHA-1."""
+        import hashlib
+        import struct
+
+        def varint(value):
+            out = bytearray()
+            while True:
+                byte, value = value & 0x7F, value >> 7
+                out.append(byte | (0x80 if value else 0))
+                if not value:
+                    return bytes(out)
+
+        def field(number, value):
+            if isinstance(value, int):
+                return varint(number << 3) + varint(value)
+            return varint(number << 3 | 2) + varint(len(value)) + value
+
+        mappings = field(1, field(1, b"KingdomTwoCrowns.app") + field(2, 0) + field(3, 64))
+        for name, content in files.items():
+            mappings += field(1, field(1, name.replace("/", "\\").encode()) + field(2, len(content)) + field(3, 0)
+                              + field(5, hashlib.sha1(content).digest()) + field(6, field(1, b"x" * 20)))
+        meta = field(1, 701162) + field(2, manifest) + field(4, int(encrypted))
+        return (struct.pack("<II", 0x71F617D0, len(mappings)) + mappings + struct.pack("<II", 0x1F4812BE, len(meta))
+                + meta + struct.pack("<II", 0x1B81B817, 0) + struct.pack("<I", 0x32C415AB))
+
+    def test_a_list_is_made_only_from_a_copy_that_has_steams_sizes_and_sums(self):
+        code, plist = b"code" * 100, b"plist"
+        with tempfile.TemporaryDirectory() as folder:
+            depot = Path(folder) / "depot"
+            managed = depot / "KingdomTwoCrowns.app" / "Contents" / "Resources" / "Data" / "Managed"
+            managed.mkdir(parents=True)
+            (managed / "Assembly-CSharp.dll").write_bytes(code)
+            (depot / "KingdomTwoCrowns.app" / "Contents" / "Info.plist").write_bytes(plist)
+            steam = Path(folder) / "701162_7.manifest"
+            steam.write_bytes(self.steam_manifest_bytes({
+                "KingdomTwoCrowns.app/Contents/Info.plist": plist,
+                "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll": code}))
+            manifest, files = patcherapp.steam_manifest(steam)
+            self.assertEqual(manifest, "7")
+            self.assertEqual(sorted(files), ["KingdomTwoCrowns.app/Contents/Info.plist",
+                                             "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll"])
+            self.assertEqual(patcherapp.depot_list(depot, "1.0.0", "7", steam)["bytes"], len(code) + len(plist))
+            # Steam's own update of an earlier download can leave old bytes at the end of a file
+            # that got smaller (2.5.0 to 2.5.3): such a copy gives no list.
+            (managed / "Assembly-CSharp.dll").write_bytes(code + b"left over from the earlier version")
+            with self.assertRaisesRegex(ToolError, "1 files .* not the ones in Steam's manifest 7: .*Assembly-CSharp.dll"):
+                patcherapp.depot_list(depot, "1.0.0", "7", steam)
+            (managed / "Assembly-CSharp.dll").write_bytes(code)
+            with self.assertRaisesRegex(ToolError, "manifest 7, not 8"):
+                patcherapp.depot_list(depot, "1.0.0", "8", steam)
+            steam.write_bytes(self.steam_manifest_bytes({"a": b"a"}, encrypted=True))
+            with self.assertRaisesRegex(ToolError, "encrypted file names"):
+                patcherapp.steam_manifest(steam)
+            steam.write_bytes(b"not a manifest")
+            with self.assertRaisesRegex(ToolError, "not a Steam depot manifest"):
+                patcherapp.steam_manifest(steam)
+            import contextlib
+            import io
+            said = io.StringIO()
+            with contextlib.redirect_stderr(said), contextlib.redirect_stdout(said):
+                self.assertNotEqual(patcherapp.main(["--depot-list", str(depot), "--game-version", "1.0.0"]), 0)
+            self.assertIn("needs --steam-manifest", said.getvalue())
+
+    def test_the_list_has_the_names_and_sizes_of_steams_manifest_when_steam_has_it_here(self):
+        from k2c import steam
+        listed = json.loads((patcherapp.DATA_DIR / f"depot-{patcherapp.GAME_MANIFEST}.json").read_text(encoding="utf-8"))
+        cached = [root / "depotcache" / f"{patcherapp.GAME_DEPOT}_{patcherapp.GAME_MANIFEST}.manifest"
+                  for root in steam.steam_roots()]
+        cached = [path for path in cached if path.is_file()]
+        if not cached:
+            self.skipTest("Steam's manifest of the pinned version is not on this machine")
+        manifest, files = patcherapp.steam_manifest(cached[0])
+        self.assertEqual(manifest, patcherapp.GAME_MANIFEST)
+        for item in listed["files"]:
+            self.assertEqual(files.get(item["path"], (None,))[0], item["size"], item["path"])
+
     def test_the_public_key_of_patches_is_read_from_a_pem_file(self):
         with tempfile.TemporaryDirectory() as folder:
             pem = Path(folder) / "public.pem"

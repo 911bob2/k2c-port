@@ -54,7 +54,7 @@ ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resol
 DEFAULT_SERVER = "k2c.911bob.dev"
 #: This patcher's version: the one release.json lists as ``patcher.pc.version`` (the phone patcher's
 #: ``VERSION_NAME`` in k2c/patcherapp.py is held equal by a unit test: both are released together).
-PATCHER_VERSION = "0.2.1"
+PATCHER_VERSION = "0.2.2"
 APP_ID, DEPOT_MACOS = 701160, 701162
 #: Steam's manifest of the macOS depot for the game version the shipped mod was made for
 #: (game 2.5.3, Steam's public build 27314101 of 2026-12-11).
@@ -168,6 +168,22 @@ def make_expected(depot: Path, progress=None) -> dict:
             progress(index, len(files), name.rsplit("/", 1)[-1])
     return {"app": APP_ID, "depot": DEPOT_MACOS, "manifest": DEPOT_MANIFEST,
             "game_version": game_version(find_data(depot)), "algorithm": "sha1", "files": listed}
+
+
+def pinned_list_problems(depot: Path) -> list[str]:
+    """The files of ``depot`` that are missing or differ from the list of the pinned game version
+    (``k2c/data/depot-<manifest>.json``, which the phone patcher carries and which was checked
+    against Steam's own manifest when it was made). The parts' list is made from the build PC's
+    copy (``make_expected``), so a copy that is not Steam's would give the PC patcher a list that
+    refuses every correct copy."""
+    from . import patcherapp
+    listed = json.loads((patcherapp.DATA_DIR / f"depot-{patcherapp.GAME_MANIFEST}.json").read_text(encoding="utf-8"))
+    wrong = []
+    for item in listed["files"]:
+        path = Path(depot) / item["path"]
+        if not path.is_file() or path.stat().st_size != item["size"] or patcherapp._sha256(path) != item["sha256"]:
+            wrong.append(item["path"])
+    return wrong
 
 
 def other_version_text(version: str | None, expected: dict) -> str:
@@ -1520,6 +1536,13 @@ def make_parts(out: Path, tools_root: Path, depot: Path | None = None, work: Pat
     depot = Path(depot) if depot else Path((find_source() or {}).get("depot") or "")
     data = find_data(depot)
     version = game_version(data)
+    say("parts: the game copy against the list of the pinned version")
+    wrong = pinned_list_problems(depot)
+    if wrong:
+        raise ToolError(f"{len(wrong)} files of {depot} differ from k2c/data's list of the pinned version, which "
+                        f"matches Steam's manifest: {', '.join(wrong[:5])}. The parts' list of expected files is made "
+                        "from this copy, so it would refuse correct copies. Download the version again into an empty "
+                        "folder (Steam can leave old bytes at the end of a file when it updates an earlier download).")
     managed = data / "Managed"
     engine = tools.unity / "PlaybackEngines" / "AndroidPlayer" / "Variations" / "il2cpp" / "Managed"
     player = tools.unity / "PlaybackEngines" / "AndroidPlayer"

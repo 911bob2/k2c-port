@@ -8,6 +8,21 @@ Java shell and the build scripts). A built game is named `GAME-PATCH`, for examp
 
 K2C Port is experimental: early and still changing.
 
+## 0.2.2 (2026-12-13)
+
+Patcher 0.2.2, patch 0.2.1, game 2.5.3.
+
+- **A correct game copy passes the check again:** patcher 0.2.1's list of the 2.5.3 files had the
+  wrong size and SHA-256 for two files (`resources.assets.resS` and `sharedassets0.assets.resS`).
+  A Steam download in the phone patcher then failed with "2 files differ", deleted them, and
+  failed the same way after every Retry; the PC patcher said the files differ. The list was made
+  from a copy that Steam's console had updated in place from 2.5.0, which leaves old bytes at the
+  end of a file that got smaller. Both patchers now carry a list checked against Steam's own
+  manifest, and the tools that make the lists refuse a copy that does not match it.
+- **Downloading the game yourself:** if you downloaded an earlier version with `download_depot`
+  before, delete the folder `app_701160` first (the user guides say where it is).
+- Patchers before 0.2.2 no longer build.
+
 ## 0.2.1 (2026-12-13)
 
 Patcher 0.2.1, patch 0.2.1, game 2.5.3.

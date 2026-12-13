@@ -35,6 +35,7 @@ import math
 import os
 import re
 import shutil
+import struct
 import sys
 import urllib.request
 import zipfile
@@ -63,8 +64,8 @@ ACTIVITY = PACKAGE + ".MainActivity"
 PAYLOAD_PACKAGE = PACKAGE + ".payload"
 MIN_SDK = 28
 TARGET_SDK = 36
-VERSION_CODE = 6
-VERSION_NAME = "0.2.1"
+VERSION_CODE = 7
+VERSION_NAME = "0.2.2"
 #: ABI -> clang target triple (without the API level).
 ABIS = {"x86_64": "x86_64-linux-android", "arm64-v8a": "aarch64-linux-android"}
 #: Native programs: source file -> name in ``lib/<abi>/`` (an executable must be called lib*.so
@@ -656,28 +657,126 @@ DATA_DIR = REPO_ROOT / "k2c" / "data"
 DEPOT_WANTED = ("KingdomTwoCrowns.app/Contents/Resources/Data/", "KingdomTwoCrowns.app/Contents/Info.plist")
 
 
-def depot_list(depot: Path, game_version: str, manifest: str = GAME_MANIFEST) -> dict:
+#: Sections of a Steam depot manifest (each: magic, length, body) and the ones read here.
+_MANIFEST_PAYLOAD = 0x71F617D0
+_MANIFEST_METADATA = 0x1F4812BE
+_MANIFEST_END = 0x32C415AB
+
+
+def _varint(data: bytes, at: int) -> tuple[int, int]:
+    value = shift = 0
+    while True:
+        if at >= len(data):
+            raise ToolError("Steam's manifest ends inside a number")
+        byte = data[at]
+        at += 1
+        value |= (byte & 0x7F) << shift
+        shift += 7
+        if byte < 0x80:
+            return value, at
+
+
+def _fields(data: bytes):
+    """The fields of a protobuf message as ``(number, value)``: numbers and byte strings."""
+    at = 0
+    while at < len(data):
+        key, at = _varint(data, at)
+        number, kind = key >> 3, key & 7
+        if kind == 0:
+            value, at = _varint(data, at)
+        elif kind == 2:
+            length, at = _varint(data, at)
+            value, at = data[at:at + length], at + length
+        elif kind == 1:
+            value, at = data[at:at + 8], at + 8
+        elif kind == 5:
+            value, at = data[at:at + 4], at + 4
+        else:
+            raise ToolError("Steam's manifest has a field this reader does not know")
+        yield number, value
+
+
+def steam_manifest(path: Path) -> tuple[str, dict[str, tuple[int, str]]]:
+    """Steam's own manifest of a depot, as Steam keeps it after ``download_depot``
+    (``steamapps/depotcache/<depot>_<manifest>.manifest``): its manifest id, and the size and SHA-1
+    of every file by name (``/`` between folders). Only the names, sizes and sums are read."""
+    data = Path(path).read_bytes()
+    if data[:2] == b"PK":
+        with zipfile.ZipFile(path) as archive:
+            data = archive.read(archive.namelist()[0])
+    manifest, encrypted, files, at = "", False, {}, 0
+    while at + 8 <= len(data):
+        magic, length = struct.unpack_from("<II", data, at)
+        if magic == _MANIFEST_END:
+            break
+        body, at = data[at + 8:at + 8 + length], at + 8 + length
+        if magic == _MANIFEST_PAYLOAD:
+            for number, mapping in _fields(body):
+                if number == 1:
+                    entry = {key: value for key, value in _fields(mapping) if key in (1, 2, 3, 5)}
+                    if entry.get(3, 0) & 64:  # a folder
+                        continue
+                    name = bytes(entry.get(1, b"")).decode("utf-8", "replace").replace("\\", "/")
+                    files[name] = (entry.get(2, 0), bytes(entry.get(5, b"")).hex())
+        elif magic == _MANIFEST_METADATA:
+            meta = dict(_fields(body))
+            manifest, encrypted = str(meta.get(2, "")), bool(meta.get(4, 0))
+    if not files or not manifest:
+        raise ToolError(f"{path} is not a Steam depot manifest")
+    if encrypted:
+        raise ToolError(f"{path} has encrypted file names: give the one in Steam's depotcache folder")
+    return manifest, files
+
+
+def _sums(path: Path) -> tuple[str, str]:
+    """SHA-1 and SHA-256 of a file, read once."""
+    sha1, sha256 = hashlib.sha1(), hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            sha1.update(block)
+            sha256.update(block)
+    return sha1.hexdigest(), sha256.hexdigest()
+
+
+def depot_list(depot: Path, game_version: str, manifest: str = GAME_MANIFEST, steam: Path | None = None) -> dict:
     """The expected files of a game copy: names, sizes and SHA-256 sums, nothing of their content.
 
     ``depot`` is the folder that holds ``KingdomTwoCrowns.app``. The app checks a copy the player
-    brought against this list (the "download it yourself" route of the flow).
+    brought against this list (the "download it yourself" route of the flow), and a copy it
+    downloaded from Steam. ``steam`` is Steam's own manifest of that version
+    (``steamapps/depotcache/701162_<manifest>.manifest``): every listed file must have the size and
+    SHA-1 Steam gives it. A copy that Steam updated in place from an earlier download can keep old
+    bytes at the end of a file that got smaller (seen with 2.5.0 to 2.5.3), and a list made from it
+    would refuse every correct download.
     """
-    files = []
+    files, wrong = [], []
+    steam_manifest_id, steam_files = steam_manifest(steam) if steam is not None else (manifest, None)
+    if steam_files is not None and steam_manifest_id != str(manifest):
+        raise ToolError(f"{steam} is Steam's manifest {steam_manifest_id}, not {manifest}")
     for path in sorted(depot.rglob("*")):
         relative = path.relative_to(depot).as_posix()
         if path.is_file() and relative.startswith(DEPOT_WANTED):
-            files.append({"path": relative, "size": path.stat().st_size, "sha256": _sha256(path)})
+            size = path.stat().st_size
+            sha1, sha256 = _sums(path)
+            if steam_files is not None and steam_files.get(relative) != (size, sha1):
+                wrong.append(relative)
+            files.append({"path": relative, "size": size, "sha256": sha256})
     if not any(item["path"].endswith("/Managed/Assembly-CSharp.dll") for item in files):
         raise ToolError(f"{depot} does not hold the game's macOS build")
+    if wrong:
+        raise ToolError(f"{len(wrong)} files of {depot} are not the ones in Steam's manifest {manifest}: "
+                        + ", ".join(wrong[:5]) + (f" and {len(wrong) - 5} more" if len(wrong) > 5 else "")
+                        + ". Steam can leave old bytes at the end of a file when it updates an earlier download: "
+                          "delete steamapps/content/app_701160 and run download_depot again.")
     return {"version": 1, "app": GAME_APP, "depot": GAME_DEPOT, "manifest": manifest, "game_version": game_version,
             "note": "Names, sizes and SHA-256 sums of the files a build reads from Steam's macOS depot of the game. "
                     "No content of the game is in this file.",
             "bytes": sum(item["size"] for item in files), "files": files}
 
 
-def write_depot_list(depot: Path, game_version: str, manifest: str = GAME_MANIFEST) -> Path:
+def write_depot_list(depot: Path, game_version: str, steam: Path, manifest: str = GAME_MANIFEST) -> Path:
     out = DATA_DIR / f"depot-{manifest}.json"
-    text = json.dumps(depot_list(depot, game_version, manifest), indent=0) + chr(10)
+    text = json.dumps(depot_list(depot, game_version, manifest, steam), indent=0) + chr(10)
     out.write_bytes(text.encode("utf-8"))
     return out
 
@@ -714,12 +813,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--depot-list", type=Path, metavar="DEPOT",
                         help="write k2c/data/depot-<manifest>.json from this copy of the game and stop")
     parser.add_argument("--game-version", default="", help="with --depot-list: the game's version")
+    parser.add_argument("--steam-manifest", type=Path, metavar="FILE",
+                        help="with --depot-list: Steam's manifest of that version "
+                             "(steamapps/depotcache/701162_<manifest>.manifest); every file is checked against it")
     args = parser.parse_args(argv)
     try:
         if args.depot_list:
             if not args.game_version:
                 raise ToolError("--depot-list needs --game-version")
-            print(write_depot_list(args.depot_list, args.game_version))
+            if args.steam_manifest is None:
+                raise ToolError("--depot-list needs --steam-manifest: a list is made only from a copy that matches Steam's")
+            print(write_depot_list(args.depot_list, args.game_version, args.steam_manifest))
             return 0
         if args.key_alias and args.keystore is None:
             raise ToolError("--key-alias needs --keystore")

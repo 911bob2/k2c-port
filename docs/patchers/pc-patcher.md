@@ -1126,7 +1126,12 @@ Measured right after, from a second empty patcher folder, the same copy and sett
 - **The list of the game's expected hashes** (`parts/game-<version>.json`) and the list for Unity's
   files are shipped inside the patcher and have no tracked home for the game's list yet; whether
   names and hashes of game files may be tracked is open (Unity's list is at
-  `k2c/data/` since stage 4).
+  `k2c/data/` since stage 4). The parts are made only from a build PC's copy that matches the
+  phone patcher's tracked list of the pinned version (`k2c/data/depot-<manifest>.json`, made with
+  `--steam-manifest` and so checked against Steam's own manifest): `pcpatcher.pinned_list_problems`,
+  at the start of `make_parts`. Patcher 0.2.1's lists came from a copy that Steam had updated in
+  place from 2.5.0, with old bytes left at the end of `resources.assets.resS` and
+  `sharedassets0.assets.resS`, and refused every correct copy of 2.5.3.
 - **The patch tool's size** (71 MB) is its own .NET runtime. It could run on the runtime Unity's
   tools bring instead (about 0.6 MB shipped); not tried.
 - **Licences:** the Android SDK licence's wording is from search summaries; the notices of the

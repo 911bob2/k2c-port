@@ -93,7 +93,12 @@ copied), so step 3 does not hash it again.
 
 A build is made only from a copy whose every listed file (`depot.json`: the game version, Steam's
 manifest id, each file's name, size and SHA-256) is there with that size and that SHA-256. The
-check is `CopyCheck.java`; the source stage of step 3 runs it:
+list is `k2c/data/depot-<manifest>.json`, written by `python -m k2c patcherapp --depot-list` only
+from a copy whose every file has the size and SHA-1 of Steam's own manifest (`--steam-manifest`,
+the one in Steam's `depotcache` folder after `download_depot`). Patcher 0.2.1's list was made
+without that check from a copy Steam had updated in place from 2.5.0: two files kept old bytes at
+their end, and every correct download of 2.5.3 failed the check on them (fixed in patcher 0.2.2).
+The check is `CopyCheck.java`; the source stage of step 3 runs it:
 
 - **Once in full, then from its record.** The full check hashes every listed file ("Checking"
   on the game row, "checking the game files 120 / 211"). When all match it writes

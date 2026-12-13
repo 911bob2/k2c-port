@@ -5,7 +5,7 @@
 "manifest": "8192917642263231940",
 "game_version": "2.5.3",
 "note": "Names, sizes and SHA-256 sums of the files a build reads from Steam's macOS depot of the game. No content of the game is in this file.",
-"bytes": 2795636837,
+"bytes": 2792187157,
 "files": [
 {
 "path": "KingdomTwoCrowns.app/Contents/Info.plist",
@@ -964,8 +964,8 @@
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/resources.assets.resS",
-"size": 681870272,
-"sha256": "263d07ca3f25788f4faa00f75d825cbcdf7d101fe5c14f6eca974075b3b17c5b"
+"size": 681838816,
+"sha256": "9c092a492f38c68bf2cc3661888e186f156093d5a77653de5dbf82626f7c1454"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/resources.resource",
@@ -989,8 +989,8 @@
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets0.assets.resS",
-"size": 417070560,
-"sha256": "f50e005d3151793a7da97f88c3f951e31b2fee5054b507a4fb98374add18f1dc"
+"size": 413652336,
+"sha256": "09685bc4a7bfa849036b4b7b6dda74133ba8c2a9e2e0b61801b27eed05ef7577"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets0.resource",

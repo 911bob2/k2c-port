@@ -58,6 +58,10 @@ section. To download it yourself, use the Steam console (the window shows these 
 3. Steam saves it to
    `C:\Program Files (x86)\Steam\steamapps\content\app_701160\depot_701162`.
 
+If you downloaded an earlier version this way before, delete the folder `app_701160` before step 2:
+when Steam updates an earlier download, it can leave old bytes at the end of files that got
+smaller, and the patcher then finds that 2 files differ.
+
 The patcher finds that folder by itself. You may also give it the folder, or a zip of it, by hand.
 
 ## 3. Run the five steps
@@ -86,8 +90,8 @@ Double-click **K2C_Patcher_gui.exe** in the unzipped folder. The window shows on
   - **This is Kingdom Two Crowns 2.5.3. All files match.** Click **Next**.
   - **This is not the Mac version of Kingdom Two Crowns.** Give it the `depot_701162` folder.
   - **N files differ from version 2.5.3 and M are missing. The build may fail, or the game may not
-    work.** Run the `download_depot` line again and click **Choose another copy**; **Use these
-    files anyway** builds with them all the same.
+    work.** Delete the folder `app_701160`, run the `download_depot` line again and click
+    **Choose another copy**; **Use these files anyway** builds with them all the same.
 - **Step 3 of 5: Downloads.** About 230 MB, once: Google's files under the Android SDK licence and
   Unity's files under Unity's terms (the links open in your browser). For the browser file: Unity's
   build tools, its WebGL parts and its compiler for the browser, and FFmpeg under the GPL. Tick
