@@ -10,9 +10,13 @@ Alone (one instance, then a second one for the archive's other end):
   work; past the dawn save the switch and lasting cheats stay;
 - switching cheats off stops a waiting skip, closes the console, moves the selection, ends the
   lasting cheats but not the mark; the mark survives saving and a restart (the switch does not),
-  invulnerability saved by the game does not come back, the title screen ends the switch, and
+  invulnerability saved by the game does not come back, SAVE + QUIT (the program ends) brings back
+  neither the switch nor the lasting cheats, and
   the mark travels in a ``.k2csave`` archive to another instance and back; ``saves info`` names it;
-- a challenge run is marked as a challenge.
+- a challenge run is marked as a challenge;
+- the same campaign through the game's own ends of a reign or a land (``cheat_test_end``): a loss
+  that reloads a save made before the first command, a lost crown, sailing to the next land and
+  back keep the switch, the lasting commands and the mark, which never drops on the way.
 
 Online (a local relay, host H, client C, watcher W):
 
@@ -21,7 +25,9 @@ Online (a local relay, host H, client C, watcher W):
 - C's and W's commands are refused while H does not allow cheats, and C's console has no button;
 - once H allows them, C's commands run on H (coins, invulnerability that holds against a blow on
   either side, skips through dusk and midnight), H's own command reaches C, W can do nothing, the
-  host's campaign is marked, everyone sees the mark, and the paired state hashes keep matching.
+  host's campaign is marked, everyone sees the mark, and the paired state hashes keep matching;
+- the host sails to another land (W has left: a land change ends watching): its switch and mark
+  stay, and C follows and gets no notice for it.
 
 Boots several game instances; runs only with K2C_RUN_CHEATS=1:
 ``K2C_RUN_CHEATS=1 python -m unittest -v tests.integration.test_cheats``.
@@ -33,6 +39,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -75,6 +82,39 @@ def _settle(game, done, seconds: float) -> dict:
         if done(state) or time.monotonic() > deadline:
             return state
         time.sleep(0.5)
+
+
+#: What ``_through`` keeps of each ``cheats`` reply it sees on the way.
+_SEEN = ("program_state", "game_state", "allowed", "infinite_money", "marked", "mark_drops", "land", "reign")
+
+
+def _through(game, what: str, value: int | None = None, timeout: float = 300.0) -> dict:
+    """``cheat_test_end``: the game's own end of a reign or a land (``lose``, ``loss_reload``,
+    ``sail`` to land ``value``), then on through its screens as a player would go (the loss
+    screens moved on with the tap's signal, the monarch screen confirmed by ``continue_game``)
+    until the game plays again. The hook's reply, every ``cheats`` state seen until the game had
+    left its land, and the state once it plays again."""
+    params = {"what": what} if value is None else {"what": what, "value": value}
+    started = game.request("cheat_test_end", **params)
+    seen = []
+    deadline = time.monotonic() + timeout
+    while True:
+        state = game.request("cheats", timeout=60)
+        seen.append({key: state.get(key) for key in _SEEN})
+        if state["program_state"] != "RunningGame":
+            break
+        if state["game_state"] in ("Loss", "LossReload", "SailingAway"):
+            game.request("cheat_test_end", what="advance", check=False)
+        if time.monotonic() > deadline:
+            raise AssertionError(f"the game did not leave its land after {what}: {seen[-1]}")
+        time.sleep(0.5)
+    back = game.request("continue_game", timeout=timeout)
+    return {"started": started, "seen": seen, "back": back, "after": game.request("cheats")}
+
+
+def _cheated(raw: bytes) -> list[int]:
+    """The marked campaigns of a ``global-v35`` file's bytes."""
+    return saves.cheated_campaigns(json.loads(gzip.decompress(raw)))
 
 
 def _monarch_flags(save_file: Path) -> list[bool]:
@@ -245,6 +285,42 @@ class CheatsAlone(unittest.TestCase):
         finally:
             for instance in cls.instances:
                 instance.kill()
+        try:
+            cls._keeps(lambda name: launch(name, fresh=True), lambda instance: instance.save_file.read_bytes())
+        except Exception as error:
+            r["keeps_error"] = f"{type(error).__name__}: {error}"
+        finally:
+            for instance in cls.instances:
+                instance.kill()
+
+    # The same campaign through the game's own ends of a reign or a land: the switch, the lasting
+    # commands and the mark stay, and the mark never drops on the way (docs/port/debug-console.md,
+    # "The switch"). ``launch(name)`` gives a fresh (instance, client); ``disk(instance)`` the bytes
+    # of its global-v35 as stored now. A browser class passes its own two.
+    @classmethod
+    def _keeps(cls, launch, disk):
+        r = cls.r
+        instance, game = launch("cheats-d")
+        game.new_game()
+        game.save()
+        r["keep_clean_on_disk"] = _cheated(disk(instance))
+        r["keep_allow"] = game.request("cheats", value=1)
+        r["keep_coins"] = _cheat(game, "coins 5", via="direct")
+        r["keep_money"] = _cheat(game, "infinite_money on", via="direct")
+        r["keep_before"] = game.request("cheats")
+        # A loss that reloads the last save (the game's own after a Greed Queen fight): that save
+        # was made before the first command, so the copy that comes back has no mark of its own.
+        r["keep_reload"] = _through(game, "loss_reload")
+        # The crown lost: a new reign of the same campaign; the game saves on the way.
+        r["keep_lose"] = _through(game, "lose")
+        r["keep_lose_on_disk"] = _cheated(disk(instance))
+        # Sailing to the next land and back to the first.
+        r["keep_sail"] = _through(game, "sail", 1)
+        r["keep_sail_back"] = _through(game, "sail", 0)
+        game.save()
+        r["keep_on_disk"] = _cheated(disk(instance))
+        r["keep_exceptions"] = game.state()["exceptions_logged"]
+        _stop(instance, game)
 
     # A challenge run: the save says one of the game's challenges is being played, its campaign a
     # copy of an ordinary unmarked one (as test_saves_rig does). A command marks the challenge's
@@ -288,8 +364,39 @@ class CheatsAlone(unittest.TestCase):
 
     def result(self, key):
         if key not in self.r:
-            self.fail(f"scenario did not reach '{key}': {self.r.get('scenario_error') or self.r.get('challenge_error')}")
+            self.fail(f"scenario did not reach '{key}': "
+                      f"{self.r.get('scenario_error') or self.r.get('challenge_error') or self.r.get('keeps_error')}")
         return self.r[key]
+
+    def _kept(self, key: str) -> dict:
+        """The state after one of ``_keeps``'s ends: the campaign still has its switch, its lasting
+        command and its mark, and the mark was never dropped on the way."""
+        before, passage = self.result("keep_before"), self.result(key)
+        after = passage["after"]
+        self.assertTrue(passage["back"].get("game_state"), passage["back"])
+        self.assertTrue(after["allowed"], (key, "the debug console's switch went off", after))
+        self.assertTrue(after["infinite_money"], (key, "a lasting command ended", after))
+        self.assertTrue(after["marked"], (key, "the mark is gone", after))
+        self.assertEqual([s for s in passage["seen"] if not (s["allowed"] and s["marked"])], [], key)
+        self.assertEqual(after["mark_drops"], before["mark_drops"], (key, "the mark dropped while the land loaded"))
+        return after
+
+    def test_a_loss_that_reloads_the_last_save_keeps_the_switch_and_the_mark(self):
+        self.assertEqual(self.result("keep_clean_on_disk"), [], "the save reloaded must predate the first command")
+        self.assertEqual(self.result("keep_coins")["status"], "done", self.result("keep_coins"))
+        after = self._kept("keep_reload")
+        self.assertEqual(after["reign"], self.result("keep_before")["reign"], "a reload is not a new reign")
+
+    def test_a_lost_crown_keeps_the_switch_and_the_mark(self):
+        after = self._kept("keep_lose")
+        self.assertEqual(after["reign"], self.result("keep_before")["reign"] + 1, "the crown was not lost")
+        self.assertNotEqual(self.result("keep_lose_on_disk"), [], "the game's save after the loss has no mark")
+
+    def test_sailing_there_and_back_keeps_the_switch_and_the_mark(self):
+        self.assertEqual(self._kept("keep_sail")["land"], 1)
+        self.assertEqual(self._kept("keep_sail_back")["land"], 0)
+        self.assertNotEqual(self.result("keep_on_disk"), [])
+        self.assertEqual(self.result("keep_exceptions"), 0)
 
     def test_cheats_start_off_and_unmarked(self):
         start = self.result("start")
@@ -652,6 +759,43 @@ class CheatsOnline(unittest.TestCase):
         r["w_rejoin_notice"] = _settle(W, lambda s: s["notice_count"] > counts[1], 20)
         r["games_after_rejoin"] = {name: game.state() for name, game in (("H", H), ("C", C), ("W", W))}
 
+        # The host sails to another land: the same campaign, so its switch and mark stay and the
+        # player is told nothing new (before, the host's word dropped both while the land loaded:
+        # CONSOLE SWITCHED OFF, then a second MARKED AS CHEATED). The watcher leaves first: a land
+        # change ends watching (docs/port/multiplayer.md), it would be sent home on the way.
+        W.leave()
+        mp.wait_until(lambda: (lambda s: s if s["watchers"] == 0 else None)(H.net_state()), 90, what="the watcher gone")
+        H.request("cheats", value=1)
+        _settle(C, lambda s: s["notice_why"] == "on", 15)
+        time.sleep(7)  # the popup's five seconds: nothing of the switch is still on its way
+        r["land_before"] = {"C": C.request("cheats")}
+
+        # The player follows the host to the new land (the game's HostChangedLand, then the host's
+        # world again): its game leaves the state it plays in and comes back to it (a joiner's
+        # game runs inside the director's JoiningGame, so `game_running` is never set there).
+        # Watched from before the sail on its own connection, as the host's own passage takes
+        # about as long.
+        def follows(seconds):
+            playing = C.state()["game_state"]
+            left, deadline = None, time.monotonic() + seconds
+            while time.monotonic() < deadline:
+                state = C.state()
+                if state["game_state"] != playing:
+                    left = left or state
+                elif left is not None:
+                    r["land_joiner"] = {"left": left, "back": state}
+                    return
+                time.sleep(0.5)
+            r["land_joiner"] = {"timeout": f"no new land within {seconds} s", "left": left}
+
+        follower = threading.Thread(target=follows, args=(300,), daemon=True)
+        follower.start()
+        r["land_sail"] = _through(H, "sail", 1)
+        follower.join(330)
+        time.sleep(7)  # a notice given on the way would have been counted by now
+        r["land_after"] = {"H": H.request("cheats"), "C": C.request("cheats")}
+        r["games_after_land"] = {name: game.state() for name, game in (("H", H), ("C", C))}
+
     def result(self, key):
         if key not in self.r:
             self.fail(f"scenario did not reach '{key}': {self.r.get('scenario_error')}")
@@ -804,6 +948,21 @@ class CheatsOnline(unittest.TestCase):
         self.assertEqual(state["notice_text"], "MARKED AS CHEATED\nTHE DEBUG CONSOLE WAS USED HERE.")
         self.assertTrue(state["mark_label"] or state["marked"])
         for name, state in self.result("games_after_rejoin").items():
+            self.assertEqual(state["exceptions_logged"], 0, name)
+
+    def test_a_land_change_on_the_host_keeps_its_switch_and_mark_and_tells_the_player_nothing(self):
+        sail, before, after = self.result("land_sail"), self.result("land_before"), self.result("land_after")
+        host = after["H"]
+        self.assertEqual(host["land"], 1)
+        self.assertTrue(host["allowed"] and host["marked"], host)
+        self.assertEqual(host["mark_drops"], sail["seen"][0]["mark_drops"], "the host's mark dropped while the land loaded")
+        joiner = self.result("land_joiner")
+        self.assertIn("back", joiner, ("the player did not follow the host to the new land", joiner))
+        player = after["C"]
+        self.assertTrue(player["allowed"] and player["marked"], player)
+        self.assertEqual(player["notice_count"], before["C"]["notice_count"],
+                         ("a notice on the land change", player["notice_text"], player["notice_why"]))
+        for name, state in self.result("games_after_land").items():
             self.assertEqual(state["exceptions_logged"], 0, name)
 
     def test_hashes_keep_matching(self):

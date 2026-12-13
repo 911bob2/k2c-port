@@ -95,7 +95,7 @@ class Choices(private val context: Context) {
 
 /** What is known about the game this patcher built last and about the one installed. */
 data class BuildRecord(
-    /** "2.5.0-0.1.0" of the last finished build, or "". */
+    /** "2.5.3-0.2.0" of the last finished build, or "". */
     val built: String = "",
     val builtAtMs: Long = 0,
     val builtGame: String = "",

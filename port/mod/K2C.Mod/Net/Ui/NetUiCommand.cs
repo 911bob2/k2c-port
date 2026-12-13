@@ -405,7 +405,7 @@ namespace K2C.Mod.Net.Ui
                 json.Append(JsonUtility.ToJson(new PeerRow
                 {
                     peer = p.Peer, role = p.Role.ToString(), name = p.Name, named = p.Named, net = p.NetVersion,
-                    patch = p.Patch ?? "", platform = p.HasInfo ? Hud.NetOverlayText.PlatformName(p.Platform) : "", has_info = p.HasInfo,
+                    patch = p.Patch ?? "", platform = Hud.NetOverlayText.PlatformName(p.Platform), has_info = p.HasInfo,
                 }));
             }
             json.Append("],\"user_box\":").Append(JsonUtility.ToJson(UserBoxState())).Append('}');

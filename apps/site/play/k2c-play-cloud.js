@@ -180,7 +180,9 @@ export class Cloud {
   // Before the frame gets its stored files: the whole rule (never rejects). `bundle` gives the
   // build's description for the archive's manifest.
   async start(bundle) {
-    if (this.mode === 'signed-out' || this.mode === 'off') {
+    // Only a linked browser or a signed-in player syncs: without a choice for accounts (modes
+    // choose, none, off) the page makes no account request (CONTRIBUTING, rule 5).
+    if (this.mode !== 'session' && this.mode !== 'token') {
       // Signed in meanwhile (another tab)? Asked only of a player who chose accounts.
       if (this.mode === 'signed-out') await this.find();
       if (this.mode !== 'session' && this.mode !== 'token') { this.sync = null; return; }

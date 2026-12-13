@@ -326,7 +326,6 @@ class PatcherModel private constructor(val context: Context) {
     /** Step 3: fetch what a build needs (the game copy, Unity's parts) and unpack the tools. */
     fun startDownload() {
         if (!choices.unityConsent) return           // the "I agree" box of step 3 is the only place that sets it
-        if (moving != null) return                  // earlier files are still moving to Download/K2C_Patcher
         // A second tap. A stalled run is no obstacle: a new start replaces it.
         if (run.running && !stalled && (run.kind == "prepare" || SystemClock.elapsedRealtime() < startingUntil)) return
         val source = choices.source.ifEmpty { "local" }
@@ -346,7 +345,6 @@ class PatcherModel private constructor(val context: Context) {
     fun startBuild() {
         if (tooOld) return                                      // the buttons are off; this is the second guard
         if (run.running && !stalled && run.kind == "build") return   // a second tap (a stalled run is replaced)
-        if (moving != null) return                  // earlier files are still moving to Download/K2C_Patcher
         val source = choices.source.ifEmpty { "local" }
         Engine.start(context, choices.target, source, null, test)
         starting()
@@ -450,13 +448,6 @@ class PatcherModel private constructor(val context: Context) {
     /** The game folder holds files of an earlier install that this one cannot read. */
     var storageHidden by mutableStateOf(false)
         private set
-    /** Files of an earlier version that move to Download/K2C_Patcher: bytes moved and all, while it goes on. */
-    var moving by mutableStateOf<Pair<Long, Long>?>(null)
-        private set
-    /** What the move said when it could not finish, or "". */
-    var movingNote by mutableStateOf("")
-        private set
-    private var migrated = false
 
     fun refreshStorage() {
         scope.launch {
@@ -468,7 +459,7 @@ class PatcherModel private constructor(val context: Context) {
 
     /** Delete one item of the storage section. Not while a run works. */
     fun deleteItem(id: String, then: () -> Unit = {}) {
-        if (run.running || moving != null) return
+        if (run.running) return
         scope.launch {
             withContext(Dispatchers.IO) { Engine.deleteItem(context, id) }
             if (id == "game" || id == "unity" || id == "tools") checkDownloads()
@@ -484,28 +475,6 @@ class PatcherModel private constructor(val context: Context) {
         scope.launch {
             withContext(Dispatchers.IO) { Engine.useNewGameFolder(context) }
             checkDownloads()
-            refreshStorage()
-        }
-    }
-
-    /**
-     * Move what an earlier version kept privately into the public folder: once per start of the
-     * app (after a test's switches are read), and a move cut short goes on at the next one.
-     */
-    fun migrate() {
-        if (migrated) return
-        migrated = true
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    Engine.migrate(context) { done, total -> moving = done to total.coerceAtLeast(1) }
-                }
-            } catch (failed: Exception) {
-                movingNote = "The files could not all be moved to ${Engine.sharedFolder()}: ${failed.message}. " +
-                    "The rest moves at the next start."
-            }
-            moving = null
-            refreshRecord()
             refreshStorage()
         }
     }
@@ -549,7 +518,6 @@ class MainActivity : ComponentActivity() {
         // Android closed the process while the app was away: back to the same screen.
         model.restoreStack(savedInstanceState?.getStringArrayList(STACK))
         readExtras(intent, savedInstanceState == null)
-        model.migrate()
         model.settle(navigate = false, show = if (savedInstanceState == null) extra(intent, PatchService.EXTRA_SHOW) else null)
         setContent {
             PatcherApp(model, leave = { moveTaskToBack(true) }, bars = { dark ->

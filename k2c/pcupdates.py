@@ -22,7 +22,7 @@ builds now (its own, or a downloaded one: ``k2c.pcpatches.current``). A newer pa
 patcher can apply (``games.<game>.min_patcher``) and whose signed bundle it can check (a key built
 in) is offered: ``updates patch``, the window's Update and the wizard's question download it, only
 then (``k2c.pcpatches``). One that needs a newer patcher says so ("Patch X needs patcher Y or
-newer."); without a key the line says to get a newer PC patcher, as before.
+newer."); without a key the line says to get a newer PC patcher.
 
 What it refuses: a build by a patcher older than the oldest one still allowed to build
 (``patcher.pc.min_version``, else ``patcher.min_version``): :func:`too_old`. Only an answer that

@@ -41,7 +41,7 @@
          and the compiled game code (minutes of IL2CPP) is thrown away for nothing. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <DebugType>portable</DebugType>
-    <K2CModVersion Condition="'$(K2CModVersion)' == ''">0.1.0</K2CModVersion>
+    <K2CModVersion Condition="'$(K2CModVersion)' == ''">0.2.0</K2CModVersion>
     <Version>$(K2CModVersion)</Version>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <!-- k2c/mod.py puts MSBuild's objects outside the project (one folder per target); generated

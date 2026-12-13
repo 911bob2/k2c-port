@@ -13,8 +13,9 @@ namespace K2C.Mod.Net.Direct
     public sealed class DirectOptions
     {
         /// <summary>
-        /// Exchange LINK_CAPS at all. False makes this side behave exactly like a build without the
-        /// link layer (it sends none and ignores the peer's): a test knob for the compatibility tests.
+        /// Exchange LINK_CAPS at all. False makes this side behave like the browser build, which has
+        /// no link layer (it sends none and ignores the peer's): a test knob for the tests of a
+        /// session with such a peer.
         /// </summary>
         public bool Announce = true;
 

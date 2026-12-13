@@ -65,6 +65,7 @@ status line for 30 s:
 | version mismatch, nothing told (an old relay or an old host) | That game runs another version of the port (yours: 2.5.0/p9/m1). |
 | closed server, no key or a wrong one | This server needs a key. Type it in front of the address: KEY@relay.example.org. |
 | the server refused the upgrade (HTTP 401/403) | The server relay.example.org refused the connection. |
+| the server speaks another relay protocol (`unsupported_proto`) | The server relay.example.org speaks another online protocol. Update with the K2C Port patcher or ask its owner to update it. |
 | too many attempts | Too many attempts. Wait a minute, then try again. |
 | server unreachable / busy | Could not reach the server relay.example.org. Check the connection and the server address. |
 | not a code | XYZ is not a join code. A join code has 6 letters and digits, like K7M-P3Q. |
@@ -254,7 +255,7 @@ Each relay payload starts with a kind byte:
 | `0x02` FRAG_FIRST | `u32` total length, first bytes | larger packets (world sync chunks are 512000 bytes) |
 | `0x03` FRAG_MORE | next bytes | |
 | `0x10` HELLO | `u8` version, player name (at most 64 bytes) | sent once per side when the game connection starts; sent again, at most once a second, when the player changes the name ([player-names.md](player-names.md)) |
-| `0x11` SAMPLE | `u32` seq, `i32` day, `u8` night, `f32` host time, then (hosts of this version) `u32` pool ops of the playing client handled so far | state-hash sample marker (below); readers take the first 14 bytes and the count only when present |
+| `0x11` SAMPLE | `u32` seq, `i32` day, `u8` night, `f32` host time, `u32` pool ops of the playing client handled so far (18 bytes in all) | state-hash sample marker (below); a shorter frame is ignored |
 | `0x12` ROLE | `u8` 1 play, 2 watch | joining side, right after the relay's `joined` |
 | `0x13` ROLE_REPLY | `u8` 1 player, 2 watcher, 3 offer to watch, 4 full | host's answer ("Watching") |
 | `0x14` WATCH | `u8` 1 start, 2 end; `u8` reason (1 player left, 2 land changed, 3 host stopped, 4 failed) | host to a watcher |
@@ -262,7 +263,7 @@ Each relay payload starts with a kind byte:
 | `0x16` CHEATS | `u8` flags: 1 allowed, 2 infinite money, 4 invulnerable, 8 campaign marked | host to the player and each watcher: the debug console's policy, on attach and on every change ([debug-console.md](debug-console.md)) |
 | `0x17` CHEAT | `u32` id, UTF-8 console line (at most 200 bytes) | player or watcher to the host, only after a CHEATS with "allowed" |
 | `0x18` CHEAT_RESULT | `u32` id, `u8` status (0 refused, 1 done, 2 failed, 3 info), UTF-8 text (at most 1024 bytes) | host's answer to one CHEAT |
-| `0x19` INFO | `u8` version 1, `u8` platform (1 Android, 2 browser, 3 desktop), ASCII patch version | host to a peer right after its HELLO; the joiner answers once with its own, only after the host's arrived. Shown by the network overlay ([network-overlay.md](network-overlay.md)) and in `net_ui` |
+| `0x19` INFO | `u8` version 1, `u8` platform (1 Android, 2 browser, 3 desktop), ASCII patch version | every side once per peer, right after its first HELLO: the host to each peer it hands a place, a joiner at its connect step. Shown by the network overlay ([network-overlay.md](network-overlay.md)) and in `net_ui` |
 
 Fragments are reassembled in order (the relay keeps per-sender order). A single packet may be
 up to 1 MiB (the game's largest is a 512000-byte world-sync chunk plus a batch of at most
@@ -319,16 +320,13 @@ up to 1 MiB (the game's largest is a 512000-byte world-sync chunk plus a batch o
 `net` = `<game version>/p<game network protocol version>/m<mod net version>`, e.g. `2.5.0/p9/m1`
 (`RelayProtocol.NetTag`): the version of the game copy the build was made from, the game's
 `NetworkBigBoss.NetworkProtocolVersion` (9) and `Session.ModNetVersion` (1, bump on any change
-to the framing above that an older build cannot ignore). The watcher's additions keep `m1`: an
-older build skips frame kinds it does not know (`0x12`-`0x18`) and reads only the first 14
-bytes of SAMPLE; a host of this version treats a HELLO without ROLE as a request to play, and a
-joining build of this version that gets no ROLE_REPLY within 10 s joins as the player (or fails
-with `watch_failed` if it asked to watch). The cheat frames keep `m1` as well: an older
-joiner ignores CHEATS and never sees the debug console on; a joiner of this version sends CHEAT only to
-a host that sent CHEATS, so an older host (which would count an unknown frame from a watcher as a
-framing error) never gets one. INFO keeps `m1` the same way: an older joiner ignores it, and a
-joiner of this version answers only a host that sent one. A HELLO with a new name is read by an
-older peer as the new name. The relay only pairs equal tags (`net_mismatch` otherwise). Platform is
+to the framing above that the other side could not read). Patch versions before 0.2.0 are
+discontinued, with no compatibility: each was made for an earlier game version, so its tag
+differs from a 0.2.0 build's and the relay never pairs the two. Every side therefore speaks
+ROLE and ROLE_REPLY (a joiner waits for the answer until the join's own timeout; the host
+ignores a HELLO from a peer it gave no place), INFO, and the 18-byte SAMPLE. A joiner sends
+CHEAT only to a host that sent CHEATS with "allowed". Frame kinds a side does not know are
+still skipped. The relay only pairs equal tags (`net_mismatch` otherwise). Platform is
 deliberately not part of it: the game's own protocol is the same on all platforms, and PC and
 Android builds of the same version must meet. DLC ownership is not part of the tag either, so a
 session in a DLC land needs that DLC in the builds at both endpoints.
@@ -407,7 +405,7 @@ side numbers its frames (`LDATA`), keeps them until acknowledged, and sends them
 the direct path; a frame lost with a dying path is sent again on the relay; duplicates are
 dropped. `PacketBatch` cuts game packets into pieces of at most `LinkWire.MaxFrame` (65531)
 bytes so a numbered piece still fits one relay payload; the reassembler takes pieces of any
-size, so older peers read them as before.
+size.
 
 - A control item from the relay (`peer_joined`, `peer_left`, ...) is handled after the links
   have handed over everything delivered before it; `peer_left` reads what the leaving peer's link
@@ -436,9 +434,8 @@ Through the relay, as opaque binary frames, never held for the game:
 `0x2A` and `0x2C`-`0x2F` are reserved and ignored. A side announces "direct" only when its
 **Connect directly** switch is on ([mod-settings.md](mod-settings.md)) and the library loaded;
 with either side not announcing it, the link is numbered but stays on the relay. A peer that
-never sends LINK_CAPS (an older build, the browser build today) gets plain frames only: an older
-build ignores the one LINK_CAPS it receives (unknown kinds are skipped), and the joiner sends its
-own only in answer to the host's, so an older host never sees one.
+never sends LINK_CAPS (the browser build today) gets plain frames only: the joiner sends its
+own only in answer to the host's.
 
 What the receiving mod enforces (`Net/Direct/DirectWire.cs`, `SdpRules.cs`, `DirectPeer.cs`):
 descriptions are ASCII, at most 16 KiB, with exactly one `m=application` section and a
@@ -608,8 +605,7 @@ at the marker, takes the ones the host had not handled out of its `pool.<prefab>
 stream. Evidence: with the client moving and paying every 10 s (three-instance soak), runs
 without this had 2 of 90 and 1 of 45 client pairs differing, each in `pool.Coin` by one (host
 8/client 7, host 0/client 1); with it, 0 of 90, 0 of 45, and 0 of 450 in the 15-minute run, where
-the adjustment applied at one marker (`diag.inflight.Coin`). A host of an older build sends no
-count and the client does not adjust. In the two-player soak the client does not act, so
+the adjustment applied at one marker (`diag.inflight.Coin`). In the two-player soak the client does not act, so
 nothing is ever in flight there.
 
 Hashed components:
@@ -721,9 +717,7 @@ then a refused peer that stays connected keeps its relay place until it leaves (
 that way the real player gets `room_full`). A build from before the kick that is removed sees
 the relay's error `kicked` as a protocol error and goes home; an old host never sends it.
 
-None of this changes the wire format: the network version stays `m1`. An older build never sends
-a packet over 1 MiB (its batches flush before 64 KiB), never sends HELLO late, and ignores a
-ROLE_REPLY "full" it does not expect, so old and new builds still play together.
+None of this changes the wire format: the network version stays `m1`.
 
 The relay's own limits (rooms per address, IPv6 counted per /64, failed-join budgets, metrics off
 by default, which proxy headers it trusts) are in `services/relay/README.md` and `services/relay/PROTOCOL.md`
@@ -745,8 +739,7 @@ unchanged): it ends only after 60 s in which nothing but heartbeats came from th
 15 minutes in all, or at once when the session is gone. Time this game itself spends stalled
 (more than 5 s between two checks, e.g. loading the received world) does not count. The
 session's own join deadline (240 s) is likewise extended while the catch-up keeps coming. The
-host's side is unchanged, so an older client joining a slow host of this version still gives up
-at 60 s.
+host's side is unchanged.
 
 A second, unrelated fault showed up after such a session: the game's router checks every 0.1 s
 that its last heartbeat answer is under 60 s old once it has a ready connection, and stopping a

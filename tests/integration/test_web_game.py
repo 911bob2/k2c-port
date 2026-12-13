@@ -80,7 +80,7 @@ class WebCampaign(unittest.TestCase):
     def test_boot_event_reports_the_browser(self):
         self.assertEqual(self.boot["event"], "boot")
         self.assertEqual(self.boot["platform"], "WebGLPlayer")
-        self.assertEqual(self.boot["game_version"], "2.5.0")
+        self.assertEqual(self.boot["game_version"], "2.5.3")
         self.assertIn("[k2c-web] boot", self.boot_line)
 
     def test_a_new_campaign_starts(self):

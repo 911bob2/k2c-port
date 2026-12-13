@@ -26,7 +26,7 @@ python -m unittest tests.unit.test_patcherapp tests.unit.test_patcherbundle test
 python -m k2c.patcherbundle parts                          # once per game version: the parts only a PC can make
 python -m k2c.patcherbundle build --abi x86_64             # the tool bundle (programs and one archive)
 python -m k2c patcherapp --tools --abi x86_64              # the APK with the build tools inside
-python -m k2c patcherapp --depot-list DEPOT --game-version 2.5.0   # k2c/data/depot-<manifest>.json from a game copy
+python -m k2c patcherapp --depot-list DEPOT --game-version 2.5.3   # k2c/data/depot-<manifest>.json from a game copy
 K2C_PATCHER_APP=1 K2C_DEVICE=emulator-5554 python -m unittest tests.integration.test_patcher_app -v
 K2C_PATCHER_APP=1 K2C_PATCHER_TOOLS=1 K2C_PATCHER_REAL=1 K2C_DEVICE=emulator-5554 \
     python -m unittest tests.integration.test_patcher_app.RealBuildInTheApp -v    # the real build; needs the game copy in the app
@@ -179,13 +179,13 @@ app then says so (`Shared.hidden`: folders seen, no file readable, not made by t
 offers "All files access" (`MANAGE_EXTERNAL_STORAGE`, declared, asked for only then) or "Download
 again" into `game-2`. Android 9 and 10 need `WRITE_EXTERNAL_STORAGE` (declared up to API 29, asked
 on the Storage screen) and `requestLegacyExternalStorage` for 10; without it everything stays
-private as before. The test switch `storage_private=1` keeps everything private (the device tests
-that read files with `run-as` use it; test 10 uses the public folder).
+private (the game copy in `files/depot`, the results in `files/out`). The test switch
+`storage_private=1` keeps everything private (the device tests that read files with `run-as` use
+it; test 10 uses the public folder).
 
-Earlier versions kept `files/depot` and `files/out/k2c-port.apk` privately. The first start moves
-them (`Engine.migrate`: a rename where it can, else file by file through a `.k2c-move` temporary
-name, so a move cut short goes on at the next start; never while a run is under way). A stopped
-build keeps a link `files/depot` to the new place, because its work folder links to the old one.
+A finished APK or browser file goes from `files/out` to the public folder through `Shared.publish`:
+a rename where it can, else a copy under a `.k2c-move` temporary name that is renamed when it is
+complete. Where the public folder cannot be used, the file stays in `files/out`.
 
 The Storage screen (menu, **Storage**; Result, **Free space**) lists the game files, the APK, the
 browser file, a stopped build's work folder, the tools and Unity's parts, each with its size and a
@@ -252,9 +252,9 @@ with which patcher"). The menu leads to Advanced, **Details and log**, and About
      (`OPEN_DOCUMENT_TREE`) and copies the files one by one. The check belongs to the app, not to
      the screen: it goes on when the player looks elsewhere, and its outcome stands at the top of
      the screen, where the player comes back from the picker. While it runs: "Checking files, 812
-     of 1,240". A match: "This is Kingdom Two Crowns 2.5.0. All files match." A copy that is
+     of 1,240". A match: "This is Kingdom Two Crowns 2.5.3. All files match." A copy that is
      something else: "This is not the Mac version of Kingdom Two Crowns." with **Choose again**. A
-     copy with other files: "3 files differ from version 2.5.0 and 1 is missing. The build may
+     copy with other files: "3 files differ from version 2.5.3 and 1 is missing. The build may
      fail, or the game may not work." (singular and plural as the numbers need), **Show files**,
      **Choose again** (the same picker as last time) and **Use anyway**, which asks once more
      ("Build with files that did not pass the check?") before it accepts; the result screen then

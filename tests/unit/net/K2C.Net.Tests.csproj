@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
   Stand-alone tests of the mod's game-independent network code (relay protocol helpers,
-  framing, the WebSocket client on both transports, the cheat console's command language). The sources are the mod's own files, compiled here without
+  framing, the WebSocket client on both transports, the cheat console's command language, the rule for its switch across a campaign). The sources are the mod's own files, compiled here without
   Unity or the game. Run through tests/unit/test_net_framing.py (pure logic) and
   tests/integration/test_multiplayer_relayclient.py (against a local relay).
 -->
@@ -28,5 +28,6 @@
     <Compile Include="..\..\..\port\mod\K2C.Mod\Net\PolledSocket.cs" Link="Mod\PolledSocket.cs" />
     <Compile Include="..\..\..\port\mod\K2C.Mod\Net\VersionRules.cs" Link="Mod\VersionRules.cs" />
     <Compile Include="..\..\..\port\mod\K2C.Mod\Cheats\CheatCommand.cs" Link="Mod\CheatCommand.cs" />
+    <Compile Include="..\..\..\port\mod\K2C.Mod\Cheats\CampaignContinuity.cs" Link="Mod\CampaignContinuity.cs" />
   </ItemGroup>
 </Project>

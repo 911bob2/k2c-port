@@ -95,8 +95,6 @@ namespace K2C.Mod.Net
 
         private const float HostStartTimeout = 15f;
         private const float JoinTimeout = 240f;
-        // A host without the ROLE frames (an earlier build of the same m1 tag) never answers one.
-        private const float RoleReplyTimeout = 10f;
         /// <summary>
         /// Host: how long a peer given the player's place may take to connect its game (the
         /// hello its join flow sends at the connect step: leaving its own world and loading).
@@ -146,7 +144,6 @@ namespace K2C.Mod.Net
         private static bool _offerPending;            // asked whether to watch instead
         private static bool _watchStartPending;       // watcher: told to join the world
         private static bool _watcherViewApplied;
-        private static float _roleDeadline = -1f;     // joining: when to stop waiting for ROLE_REPLY
 
         public static SessionState State { get; private set; } = SessionState.Idle;
         public static SessionRole Role { get; private set; } = SessionRole.None;
@@ -353,7 +350,7 @@ namespace K2C.Mod.Net
             var key = new Framing.SampleKey
             {
                 Seq = ++_sampleSeq, Day = director.TotalDaysInReign, Night = director.IsNight, HostTime = Time.time,
-                PeerPoolOps = _conn.PeerPoolOpsHandled, HasPeerPoolOps = true,
+                PeerPoolOps = _conn.PeerPoolOpsHandled,
             };
             _conn.SendControl(Framing.Sample(key), toWatcher: true);
             SamplePoint?.Invoke(key, SessionRole.Host);
@@ -422,7 +419,6 @@ namespace K2C.Mod.Net
             _awaitGameHost = _gameHosting = _gameJoinStarted = _sawJoinFlow = _ending = _leaving = _pendingHello = false;
             _gameAwaitsLobby = _stopRequested = false;
             _offerPending = _watchStartPending = _watcherViewApplied = false;
-            _roleDeadline = -1f;
             _intent = JoinIntent.Play;
             _pendingPeer = -1;
             _sampleSeq = 0;
@@ -662,21 +658,6 @@ namespace K2C.Mod.Net
             }
             else if (Role == SessionRole.Client || Role == SessionRole.Watcher)
             {
-                if (State == SessionState.Connecting && _roleDeadline > 0f && now > _roleDeadline && !_offerPending)
-                {
-                    // No answer: a host without roles. It takes a player as before, but no watcher.
-                    _roleDeadline = -1f;
-                    if (_intent == JoinIntent.Watch)
-                    {
-                        End("watch_failed", gameSide: false);
-                        return;
-                    }
-                    Trace.Log("net: the host did not answer the role request; joining as the player");
-                    Role = SessionRole.Client;
-                    _conn.WithholdGame = false;
-                    StartGameJoin();
-                    if (_client == null) return;
-                }
                 if (_watchStartPending && JoinRoute() != null)
                 {
                     _watchStartPending = false;
@@ -753,7 +734,6 @@ namespace K2C.Mod.Net
                     _conn.SetPeer(0);
                     // The host says whether we play or watch (ROLE_REPLY, OnSessionFrame).
                     _conn.SendControl(Framing.Small(Framing.KindRole, _intent == JoinIntent.Watch ? Framing.RoleWatch : Framing.RolePlay));
-                    _roleDeadline = Time.realtimeSinceStartup + RoleReplyTimeout;
                     break;
                 case RelayClient.ItemKind.PeerJoined:
                     if (Role != SessionRole.Host) return;
@@ -811,16 +791,8 @@ namespace K2C.Mod.Net
                 RaiseNews(PeerNewsKind.Joined, PeerInfoOf(peer));
                 return;
             }
-            if (Role == SessionRole.Host && peer != _pendingPeer && peer != _conn.Peer)
-            {
-                // A joiner without ROLE frames (an earlier build) says HELLO when its join flow
-                // connects: that is a request to play.
-                if (_conn.Peer >= 0 || _pendingPeer >= 0) return;
-                Trace.Log("net: peer " + peer + " said hello without a role request; taken as the player");
-                _pendingPeer = peer;
-                _pendingSince = Time.realtimeSinceStartup;
-                _conn.SetPending(peer);
-            }
+            // A joiner asks for its place with ROLE first; a HELLO from a peer without one is ignored.
+            if (Role == SessionRole.Host && peer != _pendingPeer && peer != _conn.Peer) return;
             RemoteName = name;
             SteamHooks.RemoteName = RemoteName;
             NoteHello(peer, Role == SessionRole.Host ? SessionRole.Client : SessionRole.Host, version, name);
@@ -833,13 +805,13 @@ namespace K2C.Mod.Net
         }
 
         /// <summary>
-        /// Playing client, at a host marker that carries the count: per pool sync id, the net
+        /// Playing client, at a host marker: per pool sync id, the net
         /// change of this client's own spawns and despawns the host had not handled yet (see
         /// <see cref="PoolOpLedger"/>). Null otherwise.
         /// </summary>
         public static Dictionary<int, int> PendingPoolOps(Framing.SampleKey key)
         {
-            if (Role != SessionRole.Client || _conn == null || !key.HasPeerPoolOps) return null;
+            if (Role != SessionRole.Client || _conn == null) return null;
             return _conn.PoolOps.Pending(key.PeerPoolOps);
         }
 
@@ -1158,8 +1130,7 @@ namespace K2C.Mod.Net
 
         // The host decides and runs every cheat; the player and a watcher learn the policy from
         // CHEATS and send their console lines as CHEAT. A joiner sends CHEAT only once the host
-        // sent CHEATS with "allowed", so a host of an earlier build never gets a frame it does
-        // not know (it would count it as a framing error of a watcher).
+        // sent CHEATS with "allowed": a host that does not allow cheats never gets one.
         private static void OnCheatFrame(int peer, byte[] frame)
         {
             if (Role == SessionRole.Host)
@@ -1258,7 +1229,6 @@ namespace K2C.Mod.Net
         {
             if (Framing.ReadSmall(frame, 0, frame.Length, Framing.KindRoleReply, out var answer, out _))
             {
-                _roleDeadline = -1f;
                 switch (answer)
                 {
                     case Framing.AnswerPlayer:
@@ -1392,6 +1362,7 @@ namespace K2C.Mod.Net
             _conn.RaiseClientConnectOnPoll = true;
             var local = LocalName;
             _conn.SendControl(Framing.Hello(NetVersion, local));
+            _conn.SendControl(InfoFrame());
             NoteHelloSent(local);
             _helloSent = true;
             Trace.Log("net: the game's connect step uses the relay connection");

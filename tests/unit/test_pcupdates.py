@@ -18,7 +18,7 @@ from k2c import pcengine, pcgui, pcpatcher, pcupdates
 from k2c import version as versions
 
 OWN, PATCH, GAME = "0.1.0", "0.1.0", "2.5.0"
-NEWER = "0.2.0"
+NEWER = "0.3.0"                       # newer than this tree's patcher (pcpatcher.PATCHER_VERSION)
 
 
 def release(patcher: str = NEWER, patch: str = PATCH, pc: bool = True, page: str | None = "https://example.org/r") -> dict:
@@ -353,7 +353,7 @@ class WindowSideTests(unittest.TestCase):
         self.assertEqual(pcengine.PROTOCOL, 3)
 
     def test_the_game_version_and_patch_it_reads(self):
-        self.assertEqual(pcpatcher.GAME_VERSION, "2.5.0")
+        self.assertEqual(pcpatcher.GAME_VERSION, "2.5.3")
         self.assertEqual(pcupdates.notice(pcgui.stand_in_release())["have_patch"], versions.PATCH_VERSION)
 
 

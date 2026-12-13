@@ -74,7 +74,7 @@ class RigCampaign(unittest.TestCase):
         self.assertEqual(self.boot["event"], "boot")
         self.assertEqual(self.boot["protocol"], 1)
         self.assertEqual(self.boot["platform"], "WindowsPlayer")
-        self.assertEqual(self.boot["game_version"], "2.5.0")
+        self.assertEqual(self.boot["game_version"], "2.5.3")
         self.assertEqual(os.path.normcase(self.boot["data_dir"]), os.path.normcase(str(self.instance.data_dir)))
         # Mod code reaches private game members (Rewired hook depends on it).
         self.assertNotIn("Exception", self.boot["access"])

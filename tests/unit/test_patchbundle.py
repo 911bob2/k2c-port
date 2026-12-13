@@ -284,7 +284,7 @@ class ReleaseFile(unittest.TestCase):
         def shape(value):
             return {key: shape(item) for key, item in value.items()} if isinstance(value, dict) else type(value).__name__
 
-        self.assertEqual(shape(written["games"]["2.5.0"]), shape(sample["games"]["2.5.0"]))
+        self.assertEqual(shape(written["games"]["2.5.0"]), shape(sample["games"]["2.5.3"]))
         self.assertLessEqual(set(written["patcher"]), set(sample["patcher"]))
         # The game (VersionRules.cs, ReleaseEntry) documents its form and reads games.<version>.patch and .protocol.
         rules = (layout.MOD / "K2C.Mod" / "Net" / "VersionRules.cs").read_text(encoding="utf-8")
@@ -293,7 +293,7 @@ class ReleaseFile(unittest.TestCase):
         for name in ('"games"', '"patch"', '"protocol"'):
             self.assertIn(f'TryGetValue({name}', rules, name)
         for release in (written, sample):
-            entry = release["games"]["2.5.0"]
+            entry = next(iter(release["games"].values()))
             self.assertIsInstance(entry["patch"], str)
             self.assertIsInstance(entry["protocol"], int)
         # The site (get.js) reads patcher.<android|pc> and games.<version>.patch.

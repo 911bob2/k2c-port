@@ -44,7 +44,7 @@ namespace K2C.Mod.Hooks
         // received name is (docs/port/player-names.md). Without one it is the stand-in
         // TextFit.DefaultPlayerName, which the other side's panel and notices treat as no name and
         // replace by their own wording ("PLAYER 2", "THE HOST": TextFit.PeerName). The stand-in
-        // stays (not ""): the game's panel shows it, and builds before this one send it too.
+        // stays (not ""): the game's panel shows it.
         public static string LocalUsername(object self) => Net.PlayerNameSetting.LocalName;
 
         public static string RemoteUsername(object self) => RemoteName;

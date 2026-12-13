@@ -249,13 +249,14 @@ def suite_backend_docker() -> tuple[str, str]:
             status_code, headers, _ = _get(port, "/fonts/Jacquard24-Regular.ttf")
             if status_code != 200 or headers.get("Content-Type") != "font/ttf":
                 return FAIL, f"a font from the image: {status_code} {headers.get('Content-Type')}"
-        # The Play page and the game's loader page (k2c/sitebuild.py), each with its policy.
-        for page, frame, ancestors in (("/play/", "DENY", "frame-ancestors 'none'"),
-                                       ("/play/game/", "SAMEORIGIN", "frame-ancestors 'self'")):
+        # The Play page and the game's loader page (k2c/sitebuild.py), each with its policy. Only the
+        # game page, in its sandboxed frame, compiles WebAssembly; the Play page runs no game code.
+        for page, frame, ancestors, wasm in (("/play/", "DENY", "frame-ancestors 'none'", False),
+                                             ("/play/game/", "SAMEORIGIN", "frame-ancestors 'self'", True)):
             status_code, headers, body = _get(port, page)
             csp = headers.get("Content-Security-Policy", "")
             if (status_code != 200 or headers.get("X-Frame-Options") != frame or ancestors not in csp
-                    or "'wasm-unsafe-eval'" not in csp):
+                    or ("'wasm-unsafe-eval'" in csp) != wasm):
                 return FAIL, f"{page} from the image: {status_code} X-Frame-Options {headers.get('X-Frame-Options')} CSP {csp!r}"
         status_code, headers, _ = _get(port, "/play/game/k2c-loader.js")
         if status_code != 200 or not headers.get("Content-Type", "").startswith("text/javascript"):

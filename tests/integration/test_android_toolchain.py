@@ -101,7 +101,7 @@ class ShellAndPackage(unittest.TestCase):
 
     def test_dex_contains_the_player_and_both_activities(self):
         raw = self.dex.read_bytes()
-        for name in (b"Lorg/k2c/port/PortActivity;", b"Lorg/k2c/port/SavesActivity;",
+        for name in (b"Lorg/k2c/port/PortActivity;", b"Lorg/k2c/port/SavesActivity;", b"Lorg/k2c/port/StartActivity;",
                      b"Lcom/unity3d/player/UnityPlayerActivity;",
                      b"Lcom/unity3d/player/UnityPlayer;"):
             self.assertIn(name, raw)
@@ -109,9 +109,11 @@ class ShellAndPackage(unittest.TestCase):
     def test_manifest_names_the_package_and_launch_activity(self):
         badging = apk.badging(SDK, self.signed)
         self.assertIn("package: name='org.k2c.test' versionCode='7' versionName='1.2.3'", badging)
-        # The launcher entry is the game itself; the saves screen has its own.
-        self.assertIn("launchable-activity: name='org.k2c.port.PortActivity'", badging)
-        self.assertNotIn("StartActivity", badging)
+        # The launcher entry is the start check (StartActivity: the cloud saves of a linked device,
+        # docs/port/cloud-saves.md), which starts the game; the saves screen has its own entry.
+        self.assertIn("launchable-activity: name='org.k2c.port.StartActivity'", badging)
+        self.assertIn("launchable-activity: name='org.k2c.port.SavesActivity'", badging)
+        self.assertNotIn("launchable-activity: name='org.k2c.port.PortActivity'", badging)
         self.assertIn("native-code: 'arm64-v8a'", badging)
         self.assertIn(f"minSdkVersion:'{androidshell.MIN_SDK}'", badging)
 

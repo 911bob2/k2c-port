@@ -17,7 +17,8 @@ by touch first, which turns a phone held upright to landscape, as a player would
 One run takes the device through the sequence once; the test methods look at what was recorded.
 A report goes to ``work/reports/web-android.json`` (device, Chrome, renderer, seconds to boot,
 frame times, memory, Chrome processes that died). Every test skips, quickly, when ``K2C_DEVICE``
-is unset, names a device that is not connected, or the device has no Chrome.
+is unset, names a device that is not connected, or the device has no Chrome; and, after a minute,
+when Chrome there still shows its first-run screens (a person goes through them once).
 
     K2C_DEVICE=emulator-5554 python -m k2c test web-android
 """
@@ -234,6 +235,9 @@ class ChromeOnAndroid(unittest.TestCase):
             r["chrome_processes_died"] = webrun.android_chrome_deaths(adb, SERIAL, clock)
             r["tab_crashed"] = [event.get("params") for event in instance.page.events("Inspector.targetCrashed")]
             r["page_alive"] = instance.running() and instance.state() == "running"
+        except webrun.ChromeFirstRun as error:
+            # A device whose Chrome was never opened: a need of the suite, like Chrome itself.
+            cls.skip_reason = str(error)
         except Exception as error:
             r["scenario_error"] = f"{type(error).__name__}: {error}"
             if cls.instance is not None:

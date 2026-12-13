@@ -31,6 +31,12 @@ namespace K2C.Mod.Cheats
     /// "save and quit", to the title screen).</item>
     /// <item><c>cheat_test_hit</c> (test hook): one blow on monarch <c>value</c> (1 or 2) through
     /// the game's damage call, where the world is.</item>
+    /// <item><c>cheat_test_end</c> (test hook, where the world is): ends the reign or the land as
+    /// the game itself does, to check what the policy keeps across it. <c>what</c> lose (the call
+    /// the game makes when the last crown is taken), loss_reload (its loss in a Greed Queen fight,
+    /// which reloads the last save), sail (to land <c>value</c>, as the game's own debug panel sails,
+    /// without the boat or the map) or advance (the signal a tap gives, which moves a loss or
+    /// sailing screen on).</item>
     /// </list>
     /// Events: <c>cheat</c> where a command was run (its status and text), <c>cheat_result</c> where
     /// a host's answer arrived.
@@ -60,6 +66,7 @@ namespace K2C.Mod.Cheats
             public bool infinite_money;
             public bool invulnerable;
             public bool marked;
+            public int mark_drops;
             public int executed;
             public bool skipping;
             public bool wallet_infinite_money;
@@ -80,6 +87,9 @@ namespace K2C.Mod.Cheats
             public bool holding_menu;
             public string selected;
             public string program_state;
+            public string game_state;
+            public int land = -1;
+            public int reign = -1;
             public bool invulnerable_note;
             public int saved_invulnerability_cleared;
             public string notice_text;
@@ -108,6 +118,7 @@ namespace K2C.Mod.Cheats
             AutomationExtensions.Register("cheat", Cheat);
             AutomationExtensions.Register("cheat_console", ConsoleCommand);
             AutomationExtensions.Register("cheat_test_hit", TestHit);
+            AutomationExtensions.Register("cheat_test_end", TestEnd);
         }
 
         private static Request Read(string line, Action<string, string> reply)
@@ -364,6 +375,70 @@ namespace K2C.Mod.Cheats
             return true;
         }
 
+        // Test hook: the game's own calls that end a reign or a land. Only where the world is (a
+        // player alone or the host), and only while the game plays, except the tap.
+        private static bool TestEnd(string line, Action<string, string> reply)
+        {
+            var request = Read(line, reply);
+            if (request == null) return true;
+            var game = SingletonMonoBehaviour<Managers>.InstExists ? SingletonMonoBehaviour<Managers>.Inst.game : null;
+            if (game == null || !NetworkBigBoss.HasWorldAuth || CheatPolicy.FollowsHost)
+            {
+                reply(null, "only where the world is, in a game");
+                return true;
+            }
+            var what = request.what ?? "";
+            if (what != "advance" && game.state != Game.State.Playing)
+            {
+                reply(null, "the game is not playing (" + game.state + ")");
+                return true;
+            }
+            try
+            {
+                switch (what)
+                {
+                    case "lose":
+                        game.Lose();
+                        break;
+                    case "loss_reload":
+                        game.LossReload();
+                        break;
+                    case "sail":
+                    {
+                        var campaign = CampaignSaveData.current;
+                        var land = float.IsNaN(request.value) ? -1 : (int)request.value;
+                        if (campaign == null || land < 0 || land >= campaign.MaxIslands)
+                        {
+                            reply(null, "sail needs a land 'value' from 0 to " + (campaign != null ? campaign.MaxIslands - 1 : 0));
+                            return true;
+                        }
+                        game.SailAway(SailAwayGroup.None, land);
+                        break;
+                    }
+                    case "advance":
+                        // The signal the game's own tap sends on these screens (Game.ShortTap), which
+                        // its loss-reload screen also waits for.
+                        if (game.state != Game.State.Loss && game.state != Game.State.LossReload && game.state != Game.State.SailingAway)
+                        {
+                            reply(null, "no ending to move on (" + game.state + ")");
+                            return true;
+                        }
+                        game.run.SetArg0(Game.RunSignal.AdvanceEnding);
+                        break;
+                    default:
+                        reply(null, "what must be lose, loss_reload, sail or advance");
+                        return true;
+                }
+            }
+            catch (Exception error)
+            {
+                reply(null, "threw " + error.GetType().Name + ": " + error.Message);
+                return true;
+            }
+            reply(Describe(null, false), null);
+            return true;
+        }
+
         // As a player: the pause menu (the game's own "show menu" request), then its "CHEATS" button.
         private sealed class Opener
         {
@@ -423,7 +498,7 @@ namespace K2C.Mod.Cheats
             {
                 allowed = CheatPolicy.HostAllows, can_set = CheatPolicy.CanSet, follows_host = CheatPolicy.FollowsHost,
                 host_knows_cheats = CheatPolicy.HostKnowsCheats, infinite_money = CheatPolicy.InfiniteMoney,
-                invulnerable = CheatPolicy.Invulnerable, marked = CheatPolicy.CampaignMarked, executed = CheatRunner.Executed,
+                invulnerable = CheatPolicy.Invulnerable, marked = CheatPolicy.CampaignMarked, mark_drops = CheatPolicy.MarkDrops, executed = CheatRunner.Executed,
                 skipping = CheatRunner.Skipping, wallet_infinite_money = Wallet.InfiniteMoney, role = Session.Role.ToString(),
                 console_ready = CheatConsole.Ready, console_open = CheatConsole.IsOpen, console_button = CheatConsole.ButtonVisible,
                 mark_label = CheatConsole.MarkLabelVisible, console_results = CheatConsole.ResultCount,
@@ -441,6 +516,7 @@ namespace K2C.Mod.Cheats
             try
             {
                 state.program_state = ProgramDirector.state.ToString();
+                state.game_state = GameView.GameState;
                 state.menu_shown = Menu.IsMenuShown;
                 if (SingletonMonoBehaviour<Menu>.InstExists) state.menu_interactable = SingletonMonoBehaviour<Menu>.Inst._interactable;
                 var events = UnityEngine.EventSystems.EventSystem.current;
@@ -462,7 +538,12 @@ namespace K2C.Mod.Cheats
                     Read(kingdom.playerTwo, out state.p2_coins, out state.p2_gems, out state.p2_invulnerable);
                 }
                 var campaign = CampaignSaveData.current;
-                if (campaign != null) state.biome = campaign.BiomeIndex;
+                if (campaign != null)
+                {
+                    state.biome = campaign.BiomeIndex;
+                    state.land = campaign.CurrentLand;
+                    state.reign = campaign.reign;
+                }
             }
             catch (Exception)
             {

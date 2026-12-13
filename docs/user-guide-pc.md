@@ -54,7 +54,7 @@ section. To download it yourself, use the Steam console (the window shows these 
 
 1. Press Win+R, type `steam://open/console`, press Enter.
 2. In the console, type this and wait for "Depot download complete" (about 2.9 GB):
-   `download_depot 701160 701162 4978316722650737260`
+   `download_depot 701160 701162 8192917642263231940`
 3. Steam saves it to
    `C:\Program Files (x86)\Steam\steamapps\content\app_701160\depot_701162`.
 
@@ -83,9 +83,9 @@ Double-click **K2C_Patcher_gui.exe** in the unzipped folder. The window shows on
     able to access DLC content. To play with your DLC, go back and sign in with Steam."
 
   Every copy is checked, with a bar while it runs:
-  - **This is Kingdom Two Crowns 2.5.0. All files match.** Click **Next**.
+  - **This is Kingdom Two Crowns 2.5.3. All files match.** Click **Next**.
   - **This is not the Mac version of Kingdom Two Crowns.** Give it the `depot_701162` folder.
-  - **N files differ from version 2.5.0 and M are missing. The build may fail, or the game may not
+  - **N files differ from version 2.5.3 and M are missing. The build may fail, or the game may not
     work.** Run the `download_depot` line again and click **Choose another copy**; **Use these
     files anyway** builds with them all the same.
 - **Step 3 of 5: Downloads.** About 230 MB, once: Google's files under the Android SDK licence and
@@ -139,7 +139,7 @@ has **Save to a file** and **Load from a file**.
 
 ## Updates
 
-When a new patch exists, the game says once at its title screen **Patch 0.1.1 is available.
+When a new patch exists, the game says once at its title screen **Patch 0.2.1 is available.
 Update with the K2C Port patcher.** Open the patcher, get the new patch (below), build again with the
 same key in place, and install the new APK over the old one (or use the new browser file). Your
 kingdoms stay.
@@ -149,16 +149,16 @@ The patcher looks too: once a day when it starts, it asks the server you build f
 you or your PC, and stays silent when it gets no answer. What it shows at the bottom of the start
 screen:
 
-- **Patch 0.1.1 is available. You have 0.1.0.** with **Update**: press Update to download the
+- **Patch 0.2.1 is available. You have 0.2.0.** with **Update**: press Update to download the
   patch (a few megabytes) from the address in `release.json`. The patcher checks that it is the
   file the release names and that it is signed with the project's key, then puts it in place; the
-  line then says **Patch 0.1.1 is installed. Builds use it from now on.** Nothing is downloaded
+  line then says **Patch 0.2.1 is installed. Builds use it from now on.** Nothing is downloaded
   until you press Update. If the patch is refused, the line says why and the patcher keeps building
   the patch it had. On the command line `wizard` asks whether to download it before its first
   step, and `K2C_Patcher_cli updates patch` downloads it.
 - **Patch 0.2.0 needs patcher 0.3.0 or newer. You have 0.2.0.**: this patch needs a newer patcher;
   download it from **Open the release page** (opened only when you click it).
-- **Patcher 0.2.0 is available. You have 0.1.0.** with **Open the release page**: a newer patcher
+- **Patcher 0.2.1 is available. You have 0.2.0.** with **Open the release page**: a newer patcher
   to download when you like.
 
 On the command line `wizard` and `build` print the same line first.

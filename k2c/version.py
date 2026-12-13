@@ -5,7 +5,7 @@ One place for the two numbers the port sets itself:
 
 * ``PATCH_VERSION``: the patch version (semantic versioning). It rises with every change of the
   mod, the patch plans, the Java shell or the build scripts. A built game is called
-  ``GAME-PATCH`` (``2.5.0-0.1.0``): the game's version, a dash, this.
+  ``GAME-PATCH`` (``2.5.3-0.2.0``): the game's version, a dash, this.
 * ``PROTOCOL_VERSION``: an integer that rises only when co-op peers would no longer understand
   each other. It is the ``m`` number of the handshake's compatibility tag and must equal
   ``Session.ModNetVersion`` in the mod (``tests/unit/test_versions.py`` compares the two).
@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 
-PATCH_VERSION = "0.1.2"
+PATCH_VERSION = "0.2.0"
 PROTOCOL_VERSION = 1
 RELAY_PROTOCOL = 1
 
@@ -27,7 +27,7 @@ _PLAIN = re.compile(r"(\d{1,3})\.(\d{1,3})\.(\d{1,3})")
 def version_code(patch: str = PATCH_VERSION) -> int:
     """The Android version code of a patch: it rises with every patch, so Android installs the
     new build over the old one and keeps the saves. ``major.minor.patch`` becomes
-    ``major * 1_000_000 + minor * 1_000 + patch`` (0.1.0 is 1000); a suffix such as ``-dev`` does
+    ``major * 1_000_000 + minor * 1_000 + patch`` (0.2.0 is 2000); a suffix such as ``-dev`` does
     not change it."""
     found = _PLAIN.match(patch)
     if not found or patch[found.end():found.end() + 1] not in ("", "-", "+"):

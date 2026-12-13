@@ -477,7 +477,7 @@ fun StorageScreen(model: PatcherModel) {
     val askWrite = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { model.refreshStorage() }
     val found = model.storage
     val items = Storage.items(found)
-    val busy = model.run.running || model.moving != null
+    val busy = model.run.running
     Screen(title = "Storage", onBack = { model.back() }) {
         Body(Storage.where(found), tag = "storage_where")
         if (model.storageHidden) HiddenNotice(model) { asked = true }

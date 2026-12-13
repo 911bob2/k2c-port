@@ -361,13 +361,13 @@ public final class SteamTests {
         FakeSteamBackend fake = new FakeSteamBackend();
         List<String> lines = new ArrayList<>();
         SteamSignIn steam = new SteamSignIn(fake, vault, new Redactor(lines::add));
-        steam.manifest = Long.parseUnsignedLong("4978316722650737260");
+        steam.manifest = Long.parseUnsignedLong("8192917642263231940");
         SteamSignIn.Downloaded done = steam.download(folder("pin"), -1, new Quiet());
         check(fake.mainManifestAsked == steam.manifest, "asked for " + Long.toUnsignedString(fake.mainManifestAsked));
         check(done.depots.size() == 2, "the owned DLC's depot is still fetched");
         boolean said = false;
         for (String line : lines) {
-            said |= line.contains("manifest 4978316722650737260 (the public branch is at 4242)");
+            said |= line.contains("manifest 8192917642263231940 (the public branch is at 4242)");
         }
         check(said, "the log does not name the manifest asked for");
     }

@@ -63,8 +63,8 @@ ACTIVITY = PACKAGE + ".MainActivity"
 PAYLOAD_PACKAGE = PACKAGE + ".payload"
 MIN_SDK = 28
 TARGET_SDK = 36
-VERSION_CODE = 4
-VERSION_NAME = "0.1.3"
+VERSION_CODE = 5
+VERSION_NAME = "0.2.0"
 #: ABI -> clang target triple (without the API level).
 ABIS = {"x86_64": "x86_64-linux-android", "arm64-v8a": "aarch64-linux-android"}
 #: Native programs: source file -> name in ``lib/<abi>/`` (an executable must be called lib*.so
@@ -650,7 +650,7 @@ def build_payload(out: Path, work: Path, sdk: AndroidSdk | None = None) -> Path:
 #: version the patch is made for (what "download_depot 701160 701162 <manifest>" fetches).
 GAME_APP = 701160
 GAME_DEPOT = 701162
-GAME_MANIFEST = "4978316722650737260"
+GAME_MANIFEST = "8192917642263231940"
 DATA_DIR = REPO_ROOT / "k2c" / "data"
 #: What of the depot the build reads: the game's data and the file that holds its version.
 DEPOT_WANTED = ("KingdomTwoCrowns.app/Contents/Resources/Data/", "KingdomTwoCrowns.app/Contents/Info.plist")

@@ -16,7 +16,7 @@ namespace K2C.Mod.Net
 {
     public static class PlayerNames
     {
-        /// <summary>What a player who set no name is called (and what older builds send for one).</summary>
+        /// <summary>What a player who set no name is called (and what the HELLO carries for one).</summary>
         public const string Default = "Player";
 
         /// <summary>Visible characters (text elements: a letter with its accents, an emoji) a name keeps.</summary>

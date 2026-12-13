@@ -434,7 +434,7 @@ final class Pipeline {
     /**
      * The browser build's programs (only for a browser build): {@code python -m k2c.webtools ensure}
      * links node and wasm-opt, whose libraries are in the app's tool folder, and starts each once to
-     * see that they load. A tool bundle of patcher 0.1.1 still lists libraries to fetch from Termux.
+     * see that they load.
      */
     private int runWebTools(StageDef def, RunState.Stage stage, Writer log) throws IOException {
         Tools.prepare(workDir);
@@ -463,10 +463,6 @@ final class Pipeline {
         Tools.prepare(workDir);
         List<String> other = def.command.size() > 1 ? def.command.subList(1, def.command.size()) : null;
         File sample = new File(Tools.dir(context), "sample/calibrate.cpp");
-        if (other == null && !sample.isFile()) {
-            log.write("this tool bundle has no calibration sample; the estimate stays a guess from the device class\n");
-            return 0;
-        }
         String triple = "arm64-v8a".equals(targetAbi()) ? "aarch64-linux-android25" : "x86_64-linux-android25";
         long best = Long.MAX_VALUE;
         int runs = 3;
@@ -561,7 +557,7 @@ final class Pipeline {
         return 0;
     }
 
-    /** "2.4.7-0.1.0" from the build's report, or "" without one. */
+    /** "2.5.3-0.2.0" from the build's report, or "" without one. */
     private String builtVersion() {
         try {
             org.json.JSONObject report = new org.json.JSONObject(DebugTool.readText(new File(outDir, "k2c-port.json")));

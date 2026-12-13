@@ -837,6 +837,10 @@ namespace K2C.Mod.Net.Ui
                 case RelayProtocol.Errors.ServerBusy:
                 case RelayProtocol.Errors.ServerFull:
                     return "Could not reach the server " + TextFit.ShortAddress(relay) + ". Check the connection and the server address.";
+                case RelayProtocol.Errors.UnsupportedProto:
+                    // The relay speaks another relay protocol number than this build (RelayProtocol.Proto).
+                    return "The server " + TextFit.ShortAddress(relay) +
+                           " speaks another online protocol. Update with the K2C Port patcher or ask its owner to update it.";
                 case RelayProtocol.Errors.BadUrl:
                     return "The server address is not valid: " + TextFit.ShortAddress(relay) + ".";
                 case "busy":

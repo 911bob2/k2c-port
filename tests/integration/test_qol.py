@@ -294,6 +294,12 @@ class QolOnTheRig(unittest.TestCase):
         cls._touch_then_pad()
 
     @classmethod
+    def _pad(cls, action, **fields):
+        """The rig's stand-in pad (K2C_PAD_TEST): connect, set, release, disconnect. The browser
+        class plugs in the page's stand-in pad instead."""
+        return cls.game.request("pad", action=action, check=False, **fields)
+
+    @classmethod
     def _touch_then_pad(cls):
         """A finger taps a row's label, then a pad's d-pad is pressed twice: what the page reports
         must be what it draws at each step, and the pad must take over as in the game's menus.
@@ -314,17 +320,17 @@ class QolOnTheRig(unittest.TestCase):
         # button clears the event system's selection as the finger lifts (Menu.OnPointerExit), so
         # nothing is selected there while the row is lit.
         steps["tap"] = ui("tap", key=TAP_TOGGLE, value="label")
-        steps["connect"] = g.request("pad", action="connect", name=PAD_NAME, maps=True, check=False)
+        steps["connect"] = cls._pad("connect", name=PAD_NAME, maps=True)
         time.sleep(0.5)
         steps["connected"] = ui("state")
         for name in ("pad_1", "pad_2"):
-            g.request("pad", action="set", pressed=[PAD_DOWN], check=False)
+            cls._pad("set", pressed=[PAD_DOWN])
             time.sleep(0.12)
-            g.request("pad", action="release", check=False)
+            cls._pad("release")
             time.sleep(0.6)
             steps[name] = ui("state")
             steps[name + "_report"] = g.request("pad_report", check=False)
-        g.request("pad", action="disconnect", check=False)
+        cls._pad("disconnect")
         ui("tap", key=TAP_ROW, value="label")
         steps["tap_again"] = ui("tap", key=TAP_TOGGLE, value="label")
         steps["move_1"] = ui("move", value="down")

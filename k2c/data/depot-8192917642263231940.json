@@ -2,15 +2,15 @@
 "version": 1,
 "app": 701160,
 "depot": 701162,
-"manifest": "4978316722650737260",
-"game_version": "2.5.0",
+"manifest": "8192917642263231940",
+"game_version": "2.5.3",
 "note": "Names, sizes and SHA-256 sums of the files a build reads from Steam's macOS depot of the game. No content of the game is in this file.",
-"bytes": 2795594817,
+"bytes": 2795636837,
 "files": [
 {
 "path": "KingdomTwoCrowns.app/Contents/Info.plist",
 "size": 1527,
-"sha256": "1dd558df6bbf684c8ce9f9bd99cc3725ae8d3be6ef22364337870b8fbcdbea14"
+"sha256": "88f4a2db2e2367d850189212a5385a20dcc5ae46eea49ed8c737e191e7d38cf6"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/app.info",
@@ -20,52 +20,52 @@
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/boot.config",
 "size": 114,
-"sha256": "38ab51fcceb65ff69e7dc21f62f540ce482a42b9a0100ea9bcbcb543e6607202"
+"sha256": "6ff17f3df5bb78fd29f54e4d61857387b731c6d88568fc92382a07c3df7f5cdb"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/globalgamemanagers",
-"size": 9991444,
-"sha256": "05dd09844b9407b692ff349559db358217dcb82640db450843458cc49d55ab54"
+"size": 9994100,
+"sha256": "18c74edc21bee262ae57dfc3a7dfc1e01f4c899edb9955b00b94fa7892d36341"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/globalgamemanagers.assets",
-"size": 419376,
-"sha256": "0c051e1b3cd3d0bbe5fc5bb6e09ce956b014a12e0205659ce840a34f1bcb5f5e"
+"size": 419504,
+"sha256": "8ef8f6fde8a50d4263b731be5913c59fb45475294b1b2177e41bb03b7e22a723"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/level0",
-"size": 1441152,
-"sha256": "aebc1c6fcf08ae39055b9bf01a16772c55be1db2e5a62e0a7d2037cf445b7b15"
+"size": 1441168,
+"sha256": "247fe2ce03292810b15f5445054b51264dc32a616517860f4aae7ff6a941da72"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/level1",
 "size": 2428896,
-"sha256": "c3561ba4334b91896ad4a44e51180ada215cd909018e346d6cdb4414a821883b"
+"sha256": "b5c4602b8916bf6c6a6932e682c148e4feebe11b35c953f3a502f6e5973c13b3"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/level2",
-"size": 1748168,
-"sha256": "8e2ed05fa138d1640d4bd08e6a2ade3c682b2a3dfa529bccd1b76ebd52b19e56"
+"size": 1748216,
+"sha256": "3a668aed4a5886ccfe9de85ba35b3a86b9504bae0ea72512cf22c19659ad447f"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/level3",
 "size": 1713128,
-"sha256": "69e9c43fccd4ab43e6a2d1a9b5b801bf424ccb557cb1a9642e1bc902fa918f31"
+"sha256": "233c0583838a1ace6611d27608fdc10235beb31cb50f36ec00b603b080b4d9e9"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/level4",
 "size": 4773104,
-"sha256": "f0958396804f6df6cb1e96ac3a2c496a3ba1f43832ea1db84fd790456f7cee38"
+"sha256": "4b86c7a24ccf43c92791b0d3ccc7e3471883deeb2d1fd6b465886d309e6d1f85"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/level5",
 "size": 236536,
-"sha256": "9a73e731955d88edea994f515f2edff74fac237ecefeb725be77ec252ef4b49e"
+"sha256": "d6f92b83f439910683d5835b947cc25fddbc2dd99611db060284c8f40ec814c6"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/level6",
-"size": 2936136,
-"sha256": "f1df0b748d2c7b6dde9992a76c58885e0f1cfe2b83e86e366ac6d3569d6eba3a"
+"size": 2942488,
+"sha256": "155d9cab94b2769a13bad7a56256e135931cd55e1f5db8d7dccb7e0ad860bf96"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Accessibility.dll",
@@ -75,17 +75,17 @@
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Assembly-CSharp-firstpass.dll",
 "size": 31744,
-"sha256": "075375a442e8407997572d663de4596b8ff3ca3cb9c78039fcba92789e8ca5f8"
+"sha256": "e92edd99dc2861f41b1e0f5b693f35548fa82db9d6fbcb39a00535de9408c364"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll",
-"size": 4420096,
-"sha256": "a195adeabbdd5cc873c605f3957b7aff1f593699ed2c5e9ddb30b799aa7a9769"
+"size": 4440064,
+"sha256": "9365a1adca66a7ae8ee414c252b90e5f5eeb4863f4d60e60522c07f44532e771"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/com.rlabrecque.steamworks.net.dll",
 "size": 420352,
-"sha256": "ed2005c6dd26f3df4cc1b81224a781f53c6b93fe67dc67d22aeeaaa5efb0d202"
+"sha256": "3c87e0b5938e797158c80dd79393bf945ba72b4e0ae4040726e0e14deeabcce1"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/DemiLib.dll",
@@ -125,7 +125,7 @@
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Haglet-Assembly-CSharp-02.dll",
 "size": 463872,
-"sha256": "7702fc678a34d54d0801108f2dcc4a5be20a678df3ac6673f146465468f9d438"
+"sha256": "13aca36705619686aef72ce560e7a685c1dbc7e88b243bd55e6cc9004eefbcda"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Mono.Posix.dll",
@@ -160,7 +160,7 @@
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/PlayFab.dll",
 "size": 1049088,
-"sha256": "99ede8dc5ac0d0067a0d69ff1822230daf634bd5640072986cb6e4a55b3817e2"
+"sha256": "cfe45f798e205223f8c08be90e04bd4b552f40a05e910ea82f827ce0d3e2ee21"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Rewired_Core.dll",
@@ -310,22 +310,22 @@
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.2D.Animation.Runtime.dll",
 "size": 87040,
-"sha256": "a4a9cb6dea1e070905bede9662255d04f2889eef34d643aca3f760f28387c85a"
+"sha256": "08d66931d424aee25b6a5fa94324f179bc3151f3c9658621a60b59fdb57d7ca6"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.2D.Common.Runtime.dll",
 "size": 58368,
-"sha256": "f7d90c2194934fec1d92eeca8943ef12ca77d649bc4b816b3090019d24487bd0"
+"sha256": "05d0ec759944d6dd149062946f1fa175689c4115ae577fad461f0987e8694f83"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.2D.IK.Runtime.dll",
 "size": 27136,
-"sha256": "8aa23b998732220f852b1739904ebb83a248132283fe84e11036930798e79318"
+"sha256": "e11068234e4fb723b5ee9712d49805bb2f1a753d4963aa1e5a5690d06465e0bd"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Burst.dll",
 "size": 304640,
-"sha256": "91a5a9da55bbd6655ce4ca206398e55baffbc6ce4172fa408b48a49fa481fdc7"
+"sha256": "678412b10ad5f86b3df69f99d9db9a604f02849c59a14b753de3ba9ba050c041"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Burst.Unsafe.dll",
@@ -335,7 +335,7 @@
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Collections.dll",
 "size": 451072,
-"sha256": "a05b82bcbeb949d4de25c6ec16d681a92923517416b346fac34c804d61014df3"
+"sha256": "86d80f2441f8fbb8056df453a668760a56530a434751f040323257ab0af10845"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Collections.LowLevel.ILSupport.dll",
@@ -345,187 +345,187 @@
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.InternalAPIEngineBridge.001.dll",
 "size": 6656,
-"sha256": "67edbea47024c278a2a50d7686f06c8cea97329af88e8cb2962f40ca5fa8308c"
+"sha256": "49138bc83762d4e554c875d834955cdcee46e5830802987ebb6d16a023fa893d"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.InternalAPIEngineBridge.004.dll",
 "size": 4608,
-"sha256": "db642999db05b843ef44802359fc19f3bc0a578a4461432989b82fddb2ab3533"
+"sha256": "82d40a36a53d47fd08f4f5da85110ec4322c7296d099172f82613d2846100a5c"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Mathematics.dll",
 "size": 752640,
-"sha256": "a0fa47df0d7bb2542af2c52e63294d4918298ca89041890208a639072d441432"
+"sha256": "20be15eee39d0d05a8e8368fd4366f0a7bf878d096128610101017ee1f160c6c"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.MemoryProfiler.dll",
 "size": 7168,
-"sha256": "da696d5444f0039acbd6dcf11728e3c0e0271db6c43a9eb0ae351b6eb6bafa4c"
+"sha256": "3b12607de22dbcc8f5686997fb08a62e8a7441944aa3c3981041583e793105a9"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Multiplayer.Center.Common.dll",
 "size": 10752,
-"sha256": "13ed072225daa401037a6457c5fa000706e6e6e3010b6fe0e94eeacc42213012"
+"sha256": "7578e991ea32283a411d262603b3d3050e03b04da3e39e7d931ce144fbbf22d9"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Networking.Transport.dll",
 "size": 230400,
-"sha256": "10741f957f51d00129de12e349a01ee4843d9248c44322d842d1ea3617205776"
+"sha256": "cc00f82a8134ff3ae3f684071c4461a974878f0a44971fd84419bd2e2fcdad8b"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Profiling.Core.dll",
 "size": 10240,
-"sha256": "dc1b583a4e70f6b72e3b3d0fcc5e21641cb4820289c0984a023a5e0d719353c5"
+"sha256": "7e8a7dfe166e5e5be704970a6619c4f28eaec3ae6527809f8aafbca60a2c4464"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Purchasing.AppleMacos.dll",
 "size": 7680,
-"sha256": "ed367cbdde0cbdc0081dd77f5734ab2014a0cfed7a56200348eb9ce4e26efbac"
+"sha256": "78d5b9d827c5b0d4930daaef3919ea1f92268163cc4411620b7ccee6677ce38e"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Purchasing.AppleStub.dll",
 "size": 6144,
-"sha256": "fe401e553bb9a0380541e904804c004b5d8c4eb37ef05bc1406da82bfa5cdc06"
+"sha256": "708e250b69a2d9bd8d767bd2093a31e032de8c1323685adac5ee0505b5d47144"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Purchasing.Codeless.dll",
 "size": 35328,
-"sha256": "131154ab03a403e54acbb7f8d643002a4f543a942efadf0aec1d0fb2cc66bb93"
+"sha256": "946b7966c72eaa5464c3e6b5b36cfd02938fe137ea15428ba40c432d401600a6"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Purchasing.dll",
 "size": 242688,
-"sha256": "001af8603261d540b1807733d18761c22e7c77e5e091c9b12db5133b32b9d4f7"
+"sha256": "db1a4b760cb470628c258bc4699c879c0159570a41467efbf5ec19a4d361f145"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Purchasing.Security.dll",
 "size": 50176,
-"sha256": "8b98db6f3ad33e28af1a2fd26bbfb2acd07a32a3076ade290c80cdc46952b134"
+"sha256": "63eee272e6ea61462235308cffdc569e50eeb5c6ad85555b3992f6e2f8af4006"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Purchasing.SecurityCore.dll",
 "size": 10240,
-"sha256": "ebd624f03259bb1126bb238e7f9ace2a94039c8b1af2ac6e892ec75a26391ded"
+"sha256": "8227f92712d4ec312793a4025051a546c067e94656b0b07be2c801d856aa3cac"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Purchasing.Stores.dll",
 "size": 151552,
-"sha256": "4bba96d2a4181c57a5db7ebca97e57cd6426db4d18cb9243e6d165a9a03ab026"
+"sha256": "47709d2e260b52acc32fe92012676c517e922969e745c10c8a0de4706cc080e8"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Purchasing.Utilities.dll",
 "size": 29184,
-"sha256": "d800ec8ca2e9857cb4f2c53d6185c03ff2580c25803218f87f7bb518b8e63396"
+"sha256": "47bdcb35496cff688098ba4fd4379c431ad20e89e0b2e4b13658968ad07f7dac"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.RenderPipelines.Core.Runtime.dll",
 "size": 1197056,
-"sha256": "20e8e522562264f91c6e81ee69d5e5caf5aa8e6e2dcb9bb1caaa1e4d077c2b6a"
+"sha256": "7a011afd1911a44d701878e89d00c4ea42198480a72320ae170d1df8c3f4c116"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.RenderPipelines.Core.Runtime.Shared.dll",
 "size": 5632,
-"sha256": "452a8165813664d756894acc0deb3aceaf69c25988b629a659048f839d5b4679"
+"sha256": "48cee5bcbf5127598b6d9bc2a84883f89bd6fe8a328efcee8ede4b4655902d91"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.RenderPipelines.Core.ShaderLibrary.dll",
 "size": 4608,
-"sha256": "0b7229f16eaaf0e04c5acfd50375c26612f0c43963a8ada50228af072a140b99"
+"sha256": "8e5975ca21bc8d6a47c8da08b8a59ae3d7865550dc3ce09725cdb676576ed02c"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.RenderPipelines.GPUDriven.Runtime.dll",
 "size": 235008,
-"sha256": "9cf4eb86b3034b68fda3cd83884f9e294535b1a0b016fbcfdc97c345d79b6606"
+"sha256": "31c8d4907eeab39e3f123db1dd53ae0ccc2b5b0ff1c7819e1c54b2f31fd2d0f5"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.RenderPipelines.ShaderGraph.ShaderGraphLibrary.dll",
 "size": 4608,
-"sha256": "6fc509f7cecf1f9d69a8037c4d7480fd82fb6e5a5ebb013178f5cd486c4142fb"
+"sha256": "277c27b02bf6cf8a9aa0dfa5933cc524c63385824faaeef5a73b82c0973d0e19"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Analytics.dll",
 "size": 78336,
-"sha256": "67eb18d02325c390766c891c709ad89a04c304e7f7d648ea4269ab838925b00f"
+"sha256": "621a10ee18abf23c7a0826e8597a6633ae84a6704c4b089ee04a33ec38244b43"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Analytics.dll",
 "size": 5632,
-"sha256": "5d696f84309427e04ae8e212088ad50cb6db928dc79b611df33e394962fd052e"
+"sha256": "b72e6eb04ba4d98caff56ea25d003c554d1eec82b27b6fb3a07a5e14176107bf"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Components.dll",
 "size": 10752,
-"sha256": "796a21708d1d922fd723c648b439f4144db89fb42191f0992dd1fbc49c946c3a"
+"sha256": "68d5ebd0ac914cc443c23b00c85f63a7c125e0be9a9818ebc1a9c1e22b5b0699"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Configuration.dll",
 "size": 14336,
-"sha256": "3d7a6b71d9c662e876f89a874e3b1e8589a731c3710605565358a33c34659e22"
+"sha256": "68226f3e07fff03e8fac98ae300fad0cb049472908b01f87640b485d9d2c6db1"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Device.dll",
 "size": 7168,
-"sha256": "7543dae3a211a02f64c4590be7eb0f2aa05b1498bcabecd80178497c13abb780"
+"sha256": "8bd8c0811015eab9d5572af1366e18f76c1b15f2c38a586b18d1d0585e76ab19"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.dll",
 "size": 17920,
-"sha256": "1e50bb740c704ce6ae3b4cbd73a41d07a4283e6580bb73ecafa2e991c0de0557"
+"sha256": "83191dd54c1e39956d1b0f696ab2ef4867de84713c98a59de8d278fc8a5c8bb1"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Environments.dll",
 "size": 5632,
-"sha256": "7376d17628deb8954a4227afd9ae0cdf09d75ad272864232b4ec39966a09e359"
+"sha256": "c1c571c02c35cc60e5a062992255a413e378e0beda13f2cebf3a65815ab1e5d3"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Environments.Internal.dll",
 "size": 5120,
-"sha256": "7b5d8cb5fdd47c381bd2549482ba61ba7f6e01e9b0a7416d72082996b3a550d1"
+"sha256": "178748ebb10615a0f49ef33937d4fd6c072cd6c22e9e58aa6a48cb8acc9c245c"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Internal.dll",
 "size": 75264,
-"sha256": "02a65d6478deaab3f397a87b001eb749385c46ddd976487e53419ad362b773dd"
+"sha256": "d5e4512653724a081d3036452fdb6b322b764ecbc10f6d39cf274d1ffa48cc48"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Networking.dll",
 "size": 8192,
-"sha256": "07ae8013986a6aecabf3cc0535f2079ea03830282f84a7cdd441f60d95ac2fae"
+"sha256": "0ae6615ec118980f10b5edf03c8d386a51195c70787ebcb7bef8e63f74b596c1"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Registration.dll",
 "size": 18432,
-"sha256": "e03eb28ffa94f66982872de009742c9f97ae48499765cff66c31eecc6cf6309c"
+"sha256": "e9256856d385edbc1510f357fd718d9dd7dd0ef2a80c949441cde43d159a67b1"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Scheduler.dll",
 "size": 12800,
-"sha256": "cb9bc78bdb05573e669c7c61f3ef65fa650f8aef8d1e7afd5eb784d1a5f6f405"
+"sha256": "ac1870319fa782727c2e76743686e956cfe43efe979d321c98e9e8f3bf67ce44"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Telemetry.dll",
 "size": 8704,
-"sha256": "e95008f765ea3841abd873b27acc304160ccbaaf9c243bd4ebb6b0dd1ae1f340"
+"sha256": "c16873691eb6834b423f3ae8fc0e68c5bca1b6b438f8a6c98149bbe64e9b8299"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Services.Core.Threading.dll",
 "size": 7168,
-"sha256": "580389386710a249001bd01aca6f189dfd95618d3b252bb0439f7addb6e0b807"
+"sha256": "c5a4f7af7ea4d4fa73843e2fbc24fec451fe91049fd0ea1aab3ac69b165ba86e"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.TextMeshPro.dll",
 "size": 446464,
-"sha256": "ac29bf18fd139a128d7da3c2b53e9b2a33ea4a67a53415decfb7e8a246aebbc8"
+"sha256": "a7e430c2567a579fe00e92d4ca61ae486e2faf573cc15244fcbeecde930eef29"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.Timeline.dll",
 "size": 134656,
-"sha256": "0b384da42689b7efd627302290cd5a2d9529f6ea5684ba2c96e1ee2d1ab8ff12"
+"sha256": "1a71f30689a87781e9ab0ae6ee5e463f62e3ebba0c6ce4a32805172bfbcf0daa"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/Unity.UnifiedRayTracing.Runtime.dll",
 "size": 101376,
-"sha256": "fc196cb122086fe815f5eea5f7372917a1955e480d984b2d1e9c0cf2c95937b9"
+"sha256": "7badce1c388ac6fad9347eb66543a8891ef933e8e85bab6dbb23166a22444b77"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/UnityEngine.AccessibilityModule.dll",
@@ -765,7 +765,7 @@
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/UnityEngine.SpatialTracking.dll",
 "size": 11776,
-"sha256": "0691d083490f839019c358f1ad88361bc036ce22eacfade6445639c327ef44ce"
+"sha256": "117387deb7115cb4152013f010b4cddd0fc1c3c2ee5f45ea5d4e16b172854941"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/UnityEngine.SpriteMaskModule.dll",
@@ -830,7 +830,7 @@
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/UnityEngine.UI.dll",
 "size": 276480,
-"sha256": "1aa77e9fc88d84b7eacd5d4c24da8519b172923910f122b53059afed97d4431c"
+"sha256": "5c738042f85932981c08daee958745f6835b2c3bddcb5bf82711b28d0fbded9f"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/UnityEngine.UIElementsModule.dll",
@@ -935,7 +935,7 @@
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/UnityEngine.XR.LegacyInputHelpers.dll",
 "size": 23552,
-"sha256": "f9e312ecd4e537adc02665dec6a78674aefd1b2e0a11127408acc4851d40c0aa"
+"sha256": "1c07be2e9e50de5410fbc89cfe890821a1b0fa5195d5634078a58ad8231b7135"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/Managed/UnityEngine.XRModule.dll",
@@ -959,13 +959,13 @@
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/resources.assets",
-"size": 70472144,
-"sha256": "c5a548050f97baed1b8f344505bd4b31b24428f49dca5868328bb8cc607b8367"
+"size": 70476528,
+"sha256": "74a6fe313ee426e7efb10d369862ba62201e88824cb49f68b230a6f99569366e"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/resources.assets.resS",
 "size": 681870272,
-"sha256": "3550f12406b89fd33a018c42c6e8432d622fe5314bc98229086a767f92ad9124"
+"sha256": "263d07ca3f25788f4faa00f75d825cbcdf7d101fe5c14f6eca974075b3b17c5b"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/resources.resource",
@@ -984,13 +984,13 @@
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets0.assets",
-"size": 60080592,
-"sha256": "ca2d761cb0bc1d7a758be728464a9dc0f02353f930814be09c173a1d62fef69e"
+"size": 60082960,
+"sha256": "e0c826273070fec856d170bd48bdf3fd4ad80b2ac16e35a7837386bc15b8abc7"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets0.assets.resS",
 "size": 417070560,
-"sha256": "30e17038c247de9a1a6ac3a5c1500fdd84fccc3bf9d38424b04b9930b1d39d21"
+"sha256": "f50e005d3151793a7da97f88c3f951e31b2fee5054b507a4fb98374add18f1dc"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets0.resource",
@@ -999,13 +999,13 @@
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets1.assets",
-"size": 548297,
-"sha256": "f6e287c97a5407269e1f36c6efeeae6c1f814c83660d36ed3596588e61e43e41"
+"size": 548745,
+"sha256": "4eeab500114cfa452857e808013879d350269ef3d067617d8c6e6fab2e68eaaf"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets2.assets",
-"size": 622416,
-"sha256": "ef9ba82483bb6492ae8cd073e4dda29bfaa50b898732cb887bb8b537826bef9c"
+"size": 622848,
+"sha256": "e820ffeced12639141cc890e5703afe4da310c0c363e89fa63aeb890663a2862"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets2.assets.resS",
@@ -1019,23 +1019,23 @@
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets3.assets",
-"size": 554397,
-"sha256": "45b2ec44be76b709806c403ef63bfb97c201fa8c972ff7c1293027181808d919"
+"size": 554853,
+"sha256": "b6ef2e1f3261512cfcf213a1934b16a50e6f2d6aa3152ecbb1cf7ef6b260e436"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets4.assets",
-"size": 681657,
-"sha256": "79d1504c2993ca56648fb2f1deff0c10c7214a6e0744296990d2197642bf2573"
+"size": 682113,
+"sha256": "516cc59bc32f2aa70a14af2d7c17292ab6c1b15841b6d57096a0fac3be75b0fa"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets5.assets",
-"size": 726045,
-"sha256": "662c73b8bc375c8620b8eeec02c666d09ac4b622f1fbec7b1dcfaf6606ca0e89"
+"size": 726069,
+"sha256": "ceb7fb1730551027c891a726418e3871335c3e36c0a698bfcbc7184f013e3714"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/sharedassets6.assets",
-"size": 614613,
-"sha256": "f96b5803f173412128f2a5ca1aa076d550d5cc4de98f9dcf2f71c98942c9ab6b"
+"size": 618897,
+"sha256": "470c32e21db2f42e88fc27862f261a3d51c1ca28e0ddcbbed4352202b95c46e2"
 },
 {
 "path": "KingdomTwoCrowns.app/Contents/Resources/Data/StreamingAssets/BackgroundAudio.at9",

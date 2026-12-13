@@ -927,7 +927,7 @@ namespace K2C.Mod.Cheats
             var line = new StringBuilder(label).Append(": ").Append(target.name).Append(target.activeInHierarchy ? " [shown]" : " [hidden]");
             if (target.transform is RectTransform rect) line.Append(ScreenText(rect));
             var text = target.GetComponentInChildren<Text>(true);
-            var fit = new StringBuilder();   // after the links, so older readers of the line still parse it
+            var fit = new StringBuilder();   // appended after the nav links: readers of the line expect them right after the label fields
             if (text != null)
             {
                 line.Append(" text=\"").Append(text.text.Replace("\n", "\\n")).Append('"');

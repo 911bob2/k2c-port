@@ -62,7 +62,7 @@ WATCHER WALT  RELAY  --- MS
   - the connection in words;
   - `TRYING DIRECT` or `DIRECT ENDED <reason>` while that applies;
   - the switches each way and the age of the last frame received;
-  - the peer's patch version, net version and platform from its INFO frame, or `MOD OLDER BUILD`.
+  - the peer's patch version, net version and platform from its INFO frame (`MOD ?` until it arrives).
 - The connection in words comes from `Net/Direct/PairInfo.cs`. It gives the candidate types and the
   address family, and how the two candidates relate:
   - "on this device" for loopback;

@@ -34,6 +34,21 @@ python -m k2c patcherapp --tools --abi x86_64        # the APK with programs and
 python -m k2c patcherapp --tools --no-archive --sideload emulator-5554   # test build: archive pushed, not in the APK
 ```
 
+`patcherbundle build` takes two things it does not make. `python -m k2c release` makes both in its
+own work folder; by hand, make them first:
+
+```
+python -m k2c.phonetools phonepatch --arch x64 --out work/patcher-app/phonepatch-x64   # the patch tool (arm64: --arch arm64, phonepatch-arm64)
+python -m k2c.devicepy build --abi x86_64                                               # the phone Python, then its folder:
+python -m k2c.devicepy bundle --abi x86_64                                              # tools/phone/python/bundle/x86_64
+```
+
+Without the patch tool, `build` reports `"missing": ["phonepatch"]`. The Python folder is shared
+by every worktree and is not remade by itself: make it again whenever the package list in
+`k2c/devicepy.py` changes. A folder from before Pillow was added let the Android build pass, but the
+browser build failed in its `web-data` stage (`PIL.Image.frombytes: Pillow is not part of the phone
+build`, 2026-12-12).
+
 ### Programs (`lib/<abi>/`)
 
 | File | What it is | From |
@@ -80,11 +95,7 @@ taken from the same Termux package index as the two programs, so the programs an
 are always tested together. For a browser build (or "Both"), step 3 runs the built-in `webtools`
 stage (`python -m k2c.webtools ensure`, `Pipeline.runWebTools`): it links
 `files/webtools/bin/node` and `wasm-opt` to the two programs and starts each once with `--version`.
-
-Patcher 0.1.1 downloaded these libraries from Termux's server instead. Termux keeps only its
-newest builds, and a build that replaced the listed one (libsqlite 3.54.1 by 3.55.0) stopped that
-step; the reader now takes the library by the name the programs load, so a 0.1.1 patcher with a
-newer patch still works while Termux keeps that name.
+Nothing is downloaded on the phone for them.
 
 | Package (x86_64) | Version | Download | Licence |
 |---|---|---:|---|

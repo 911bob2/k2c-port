@@ -69,7 +69,7 @@ namespace K2C.Mod.Net
         {
             new NetworkWriter(ref _buffer, 0).Write(_count);
             // Pieces of at most one link frame: with the 5-byte LDATA header each still fills at most
-            // one relay payload. The reassembler takes pieces of any size, so older peers read them too.
+            // one relay payload. The reassembler takes pieces of any size.
             var frames = Framing.Split(_buffer, 0, _size, Links.LinkWire.MaxFrame);
             Reset();
             return frames;

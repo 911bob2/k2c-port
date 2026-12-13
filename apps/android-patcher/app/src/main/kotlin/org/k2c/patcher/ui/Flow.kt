@@ -257,13 +257,6 @@ fun HomeScreen(model: PatcherModel) {
                 }
             }
         }
-        model.moving?.let { (done, total) ->
-            Notice("Moving the game files and the built game to ${Engine.sharedFolder()}, where you can see and delete them: " +
-                "${Storage.size(done)} of ${Storage.size(total)}. Downloads and builds wait until it is done.",
-                Tone.INFO, tag = "home_moving", busy = true)
-            Bar(done.toFloat() / total)
-        }
-        if (model.movingNote.isNotEmpty()) Notice(model.movingNote, Tone.WARN, tag = "home_moving_note")
         if (model.storageHidden && !building && !downloading) HiddenNotice(model) { model.refreshStorage() }
         // Android closed the app while Steam waited for the player: said here, and step 2 is one tap away.
         if (model.steam.message == SteamLogin.LOST) {

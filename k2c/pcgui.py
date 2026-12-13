@@ -2775,7 +2775,7 @@ class Window:
         reaches the flow through the queue. Silent when it fails."""
         try:
             self.engine.updates(GuiConsole(self.post, "updates"))
-        except BaseException:                              # offline, an older console program, Stop
+        except BaseException:                              # offline, or Stop
             pass
 
     def _run(self, job: str, work) -> None:

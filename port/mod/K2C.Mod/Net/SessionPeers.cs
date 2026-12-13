@@ -28,7 +28,7 @@ namespace K2C.Mod.Net
         public bool Named;
         /// <summary>The mod net version from its HELLO; -1 before.</summary>
         public int NetVersion = -1;
-        /// <summary>From its INFO frame: patch version (checked shape) and platform; HasInfo false for an older build.</summary>
+        /// <summary>From its INFO frame: patch version (checked shape) and platform; HasInfo once that frame arrived.</summary>
         public string Patch;
         public byte Platform;
         public bool HasInfo;
@@ -55,18 +55,18 @@ namespace K2C.Mod.Net
 
     // The names, the INFO frame, the sampler and the overlay's snapshot. The rules for the wire
     // (docs/port/player-names.md, "On the wire"):
-    // - HELLO carries the name, as before; a changed name is sent again with a new HELLO, at most
-    //   once a second, and only after this side's first HELLO went out (a HELLO from a peer with no
-    //   place yet is a request to play on the host).
-    // - INFO (0x19) carries the patch version and the platform. The host sends it right after each
-    //   HELLO it sends a peer; a joiner answers it once, only after the host's INFO arrived, so an
-    //   older host (whose watcher feed counts an unknown frame as a bad one) never receives it.
+    // - HELLO carries the name; a changed name is sent again with a new HELLO, at most once a
+    //   second, and only after this side's first HELLO went out (the host ignores a HELLO from a
+    //   peer it gave no place).
+    // - INFO (0x19) carries the patch version and the platform. Every side sends it once, right
+    //   after its first HELLO to a peer: the host to each peer it hands a place, a joiner at its
+    //   connect step.
     public static partial class Session
     {
         private static readonly Dictionary<int, PeerInfo> _peerInfo = new Dictionary<int, PeerInfo>();
         private static readonly LinkSampler _sampler = new LinkSampler();
-        // Joiner: this side's first HELLO went out (ConnectForGame); INFO answered to the host.
-        private static bool _helloSent, _infoAnswered;
+        // Joiner: this side's first HELLO (and its INFO) went out (ConnectForGame).
+        private static bool _helloSent;
         private static bool _renamePending;
         private static float _lastHelloAt = -100f;
         private static float _nextBoxCheck;
@@ -138,7 +138,7 @@ namespace K2C.Mod.Net
         {
             _peerInfo.Clear();
             _sampler.Clear();
-            _helloSent = _infoAnswered = _renamePending = false;
+            _helloSent = _renamePending = false;
             _lastHelloAt = -100f;
             _sentName = null;
         }
@@ -196,12 +196,6 @@ namespace K2C.Mod.Net
             {
                 if (peer != 0 || _conn == null) return;
                 info = Info(0, SessionRole.Host);
-                if (!_infoAnswered)
-                {
-                    // The host speaks INFO: it gets ours, once.
-                    _infoAnswered = true;
-                    _conn.SendControl(InfoFrame());
-                }
             }
             info.HasInfo = true;
             info.Platform = platform;
@@ -396,7 +390,6 @@ namespace K2C.Mod.Net
                 NetVersion = info.NetVersion,
                 Patch = info.Patch,
                 Platform = info.Platform,
-                HasInfo = info.HasInfo,
             };
             var link = transport?.Link(info.Peer);
             p.Path = transport != null && transport.SendsDirect(info.Peer) ? 2 : 1;

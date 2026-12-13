@@ -84,6 +84,7 @@ internal static partial class Program
     private static void Unit()
     {
         CheatUnit();
+        ContinuityUnit();
         VersionUnit();
         NamesUnit();
         Test("code normalisation", () =>
@@ -265,22 +266,21 @@ internal static partial class Program
             Equal(key.Night, back.Night, "night");
             Equal(key.HostTime, back.HostTime, "time");
             Check(!Framing.ReadSample(hello, 0, hello.Length, out _), "hello is not a sample");
-            Check(!back.HasPeerPoolOps, "no pool-op count in a plain sample");
+            Equal(0u, back.PeerPoolOps, "no pool ops handled");
         });
 
         Test("sample with the client's pool ops", () =>
         {
-            var key = new Framing.SampleKey { Seq = 9, Day = 2, HostTime = 1f, PeerPoolOps = 70000u, HasPeerPoolOps = true };
+            var key = new Framing.SampleKey { Seq = 9, Day = 2, HostTime = 1f, PeerPoolOps = 70000u };
             var sample = Framing.Sample(key);
-            Equal(Framing.SampleSizeWithPoolOps, sample.Length, "size");
+            Equal(18, sample.Length, "size");
+            Equal(Framing.SampleSize, sample.Length, "SampleSize");
             Check(Framing.ReadSample(sample, 0, sample.Length, out var back), "read");
-            Check(back.HasPeerPoolOps, "has the count");
             Equal(70000u, back.PeerPoolOps, "count");
             Equal(9u, back.Seq, "seq");
-            // An older reader looks at the first 14 bytes only.
-            Check(Framing.ReadSample(sample, 0, Framing.SampleSize, out var old), "old length");
-            Check(!old.HasPeerPoolOps, "old length has no count");
-            Equal(2, old.Day, "old day");
+            // Every sample carries the count: a shorter frame (the 14-byte form without it) is refused.
+            Check(!Framing.ReadSample(sample, 0, 14, out _), "14 bytes refused");
+            Check(!Framing.ReadSample(sample, 0, Framing.SampleSize - 1, out _), "one byte short refused");
 
             var ledger = new PoolOpLedger();
             Equal(0, ledger.Pending(0).Count, "empty");
@@ -468,6 +468,25 @@ internal static partial class Program
                 Equal("protocol_error", last?.Error, "error");
                 Equal(0L, client.PendingBytes, "pending bytes after draining");
             }
+        });
+    }
+
+    // ---- the debug console's switch across a campaign (port/mod/K2C.Mod/Cheats/CampaignContinuity.cs) ----
+
+    private static void ContinuityUnit()
+    {
+        Test("debug console switch across a campaign", () =>
+        {
+            // Decide(present, sameObject, lossReloadPending, sameSlot, isNew)
+            Equal(CampaignStep.Gap, CampaignContinuity.Decide(false, false, false, false, false), "loading between lands: held");
+            Equal(CampaignStep.Gap, CampaignContinuity.Decide(false, false, true, true, false), "a loss reload still loading: held");
+            Equal(CampaignStep.Same, CampaignContinuity.Decide(true, true, false, false, false), "a lost crown, sailing, an island restarted");
+            Equal(CampaignStep.Same, CampaignContinuity.Decide(true, true, true, true, false), "the same object wins over a pending reload");
+            Equal(CampaignStep.Carried, CampaignContinuity.Decide(true, false, true, true, false), "a loss that reloaded the last save of the slot");
+            Equal(CampaignStep.Other, CampaignContinuity.Decide(true, false, true, false, false), "a reload that came back in another slot");
+            Equal(CampaignStep.Other, CampaignContinuity.Decide(true, false, true, true, true), "a new campaign in the slot is another one");
+            Equal(CampaignStep.Other, CampaignContinuity.Decide(true, false, false, true, false), "a reload without a loss (another copy of the save)");
+            Equal(CampaignStep.Other, CampaignContinuity.Decide(true, false, false, false, false), "another campaign, or the first one played");
         });
     }
 

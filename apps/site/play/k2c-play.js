@@ -85,14 +85,6 @@ if (blocked) {
   $('play-pick-button').disabled = true;
 }
 
-// Earlier versions of this page served the game through a service worker; it is not needed any
-// more, and a worker left registered would answer for /play/game/.
-if (!blocked && navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-  navigator.serviceWorker.getRegistrations()
-    .then((all) => Promise.all(all.map((registration) => registration.unregister())))
-    .catch(() => {});
-}
-
 // -- picking ----------------------------------------------------------------------------------
 
 async function choose(file) {

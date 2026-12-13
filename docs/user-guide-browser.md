@@ -33,7 +33,7 @@ Nothing is uploaded: the file stays on your computer, and the site holds no game
 1. Open `https://k2c.911bob.dev/play/`.
 2. Tap **Pick the file** and choose your `.k2cweb` file, or drop the file on the page.
 3. The page reads the file (under a second) and shows **File**, **Game** (for example "Kingdom Two
-   Crowns 2.5.0, patch 0.1.0") and **Size**.
+   Crowns 2.5.3, patch 0.2.0") and **Size**.
 4. Tap **Play**. The game starts in the page, in about 3 seconds in the tests.
 
 **Check the file** reads the whole file and compares every part with what the patcher wrote (about
@@ -72,7 +72,7 @@ player and an Android player can play together when both have the same game vers
 
 ## Updates
 
-When a new patch exists, the game says once at its title screen **Patch 0.1.1 is available. Make
+When a new patch exists, the game says once at its title screen **Patch 0.2.1 is available. Make
 a new browser file with the patcher.** Make the new file, pick it on the Play page; your kingdoms
 stay.
 

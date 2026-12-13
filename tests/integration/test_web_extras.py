@@ -9,7 +9,8 @@ page's file system (``Module.k2cFS``); a second rig instance is a second Chrome 
 
 * ``QolInTheBrowser`` (tests/integration/test_qol.py ``QolOnTheRig``): the Mod page driven by its
   own controls, the coin and stamina numbers against the game, number sizes and placement, the
-  zoom against the cameras, the live toggle, the settings kept across a restart.
+  zoom against the cameras, the live toggle, the settings kept across a restart. The pad of the
+  touch-then-pad step is the page's stand-in (``k2c.webrun.GAMEPAD_STANDIN``), not the rig's.
 * ``QolCoopHashesInTheBrowser`` (``QolCoopHashes``): two browser instances in one game through a
   local relay, options on at one side only; the paired state hashes match.
 * ``CheatsInTheBrowser`` (tests/integration/test_cheats.py ``CheatsAlone``): the debug console
@@ -32,7 +33,7 @@ import time
 import unittest
 from pathlib import Path
 
-from k2c import saves
+from k2c import saves, webrun
 from tests.integration import test_cheats as rig_cheats
 from tests.integration import test_debug_console_setting as rig_switch
 from tests.integration import test_qol as rig_qol
@@ -40,6 +41,8 @@ from tests.integration import web_support as web
 
 #: Unity's web player keeps PlayerPrefs in a file of this name in the persistent data folder.
 PREFERENCE_FILE = "PlayerPrefs"
+#: The Connect directly row (port/mod/K2C.Mod/Net/DirectSetting.cs), which a browser does not show.
+DIRECT = "net.direct"
 
 
 def save_file(instance) -> bytes:
@@ -136,7 +139,8 @@ class QolInTheBrowser(rig_qol.QolOnTheRig):
         cls.rig, cls.rig_module = None, _Restart(cls)
         cls.r = {}
         cls.tmp = tempfile.TemporaryDirectory()
-        browser, cls.game = web.start("web-qol")
+        browser, cls.game = web.start("web-qol", init_scripts=(webrun.GAMEPAD_STANDIN,))
+        cls.page = browser
         cls.instance = PreferenceView(browser, Path(cls.tmp.name) / "root")
         try:
             cls._scenario()
@@ -150,6 +154,41 @@ class QolInTheBrowser(rig_qol.QolOnTheRig):
             except Exception as error:
                 cls.r.setdefault("snapshot_error", str(error))
             browser.kill()
+
+    def test_a_marker_tap_on_a_fresh_page_keeps_its_row(self):
+        """A browser has no direct path, so the page has no Connect directly row (DirectSetting):
+        freshly opened it fits all its rows and shows no marker to tap. Then every row must be in
+        sight; when the page does scroll, the rig's checks hold."""
+        opened = self.result("open")
+        if opened["more_below"]:
+            return super().test_a_marker_tap_on_a_fresh_page_keeps_its_row()
+        visible = [row for row in opened["rows"] if row["visible"]]
+        self.assertNotIn(DIRECT, [row["key"] for row in visible])
+        self.assertLessEqual(len(visible), opened["capacity"], opened)
+        self.assertTrue(all(row["shown"] for row in visible), f"a row is out of sight with no marker below: {opened}")
+        self.assertTrue(opened["selected"], f"the freshly opened page has no row: {opened}")
+        self.assertTrue(self.result("fresh_marker_fit")["clean"], self.result("fresh_marker_fit")["problems"])
+
+    @classmethod
+    def _pad(cls, action, **fields):
+        """The page's stand-in pad in place of the rig's (in a browser the mod reads the pads from the
+        page's Gamepad API). A connect waits until Rewired has the pad as a joystick."""
+        page = cls.page
+        if action == "connect":
+            state = page.gamepad_connect(fields.get("name"))
+            for _ in range(60):
+                report = cls.game.request("pad_report", check=False)
+                if any(joystick.get("connected") for joystick in report.get("joysticks", [])):
+                    return {"ok": bool(state.get("connected")), "state": state}
+                time.sleep(0.25)
+            return {"ok": False, "error": "Rewired did not get the page's pad within 15 s", "report": report}
+        if action == "set":
+            return {"ok": True, "state": page.gamepad(buttons={str(index): 1 for index in fields.get("pressed", ())})}
+        if action == "release":
+            return {"ok": True, "state": page.gamepad_release()}
+        if action == "disconnect":
+            return {"ok": True, "state": page.evaluate("window.__k2cPad.disconnect()")}
+        raise ValueError(f"no pad action {action!r}")
 
     @classmethod
     def _stop(cls):
@@ -446,6 +485,15 @@ class CheatsInTheBrowser(rig_cheats.CheatsAlone):
             cls._browser_challenge()
         except Exception as error:
             r["challenge_error"] = f"{type(error).__name__}: {error}"
+        finally:
+            for instance in cls.instances:
+                instance.kill()
+        try:
+            # The rig's run through a lost crown, sailing and a loss reload; the save as the page
+            # has stored it (its storage synced first).
+            cls._keeps(lambda name: cls._launch(name), lambda instance: (instance.sync_storage(), save_file(instance))[1])
+        except Exception as error:
+            r["keeps_error"] = f"{type(error).__name__}: {error}"
         finally:
             for instance in cls.instances:
                 instance.kill()

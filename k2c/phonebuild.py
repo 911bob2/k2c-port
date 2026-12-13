@@ -943,13 +943,12 @@ def _package(build: Build) -> list[Path]:
 def shell_versions(parts: Path, game: str | None, say=print) -> dict:
     """The Android version name and code the game gets, from the record beside the parts' shell
     (``k2c/version.py`` ``SHELL_RECORD``; the shell is linked on a PC with ``GAME-PATCH`` and the
-    patch's version code). A shell of another patch or protocol than this build's Python stops the
-    build: the parts and the scripts would not be one patch."""
+    patch's version code). Parts without the record, or with a shell of another patch or protocol
+    than this build's Python, stop the build: the parts and the scripts would not be one patch."""
     path = Path(parts) / versions.SHELL_RECORD
     if not path.is_file():
-        say(f"package: the parts carry no {versions.SHELL_RECORD}; the version name and code are the ones "
-            f"the shell was linked with")
-        return {"version_name": None, "version_code": None}
+        raise ToolError(f"the parts carry no {versions.SHELL_RECORD}: they are not parts of patch "
+                        f"{versions.PATCH_VERSION}")
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as error:

@@ -128,7 +128,7 @@ rest any contributor can do once the maintainer agrees. Struck items are done.
 28. **(maintainer)** Run that zip once on a clean Windows PC from start to end (never done: the packaged
     program ran only the second half of a build).
 29. The patch bundle:
-    `python -m k2c.patchbundle make --key <private.pem> --out work/patch-release --base-url <where the bundle is served> --notes "First release." --patcher-version 1.0.0 --patcher-page <release page> --android dist/release/<apk> --pc dist/release/<zip> --download-url <where the APK and zip are served>`,
+    `python -m k2c.patchbundle make --key <private.pem> --out work/patch-release --base-url <where the bundle is served> --notes "<one or two sentences>" --patcher-version <patcher version> --patcher-page <release page> --android dist/release/<apk> --pc dist/release/<zip> --download-url <where the APK and zip are served>`,
     then `python -m k2c.patchbundle verify <bundle> --signature <sig> --key <public.pem>` (it also
     says whether the PC patcher's build files are there: one bundle serves both patchers,
     [patcher-versions.md](patchers/patcher-versions.md), "Patch bundles in the PC patcher") and
@@ -140,9 +140,10 @@ rest any contributor can do once the maintainer agrees. Struck items are done.
     building, add `--min-version <version>` (and `--min-version-android` / `--min-version-pc` for
     one of them): a patcher older than that refuses to start a build until the player gets the
     new one ([patcher-versions.md](patchers/patcher-versions.md), "Which patch works with which
-    patcher"). Leave it out for an ordinary release.
+    patcher"). Leave it out for an ordinary release. Release 0.2.0 sets `--min-version 0.2.0`: every
+    patcher before it is no longer supported.
 30. `release.json` (written by item 29, the "games" form): patcher version, its page, the APK's and the
-    zip's name, size and SHA-256; the patch for game 2.5.0. Replace the sample
+    zip's name, size and SHA-256; the patch for game 2.5.3. Replace the sample
     `apps/site/release.json` with it (remove `"sample"`); the site serves it as
     `https://k2c.911bob.dev/release.json`, the one address the checks of the project's builds ask
     (the game, the phone patcher and the PC patcher, each for the server it was built for).

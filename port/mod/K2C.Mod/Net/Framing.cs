@@ -14,7 +14,7 @@
 //   0x03 FRAG_MORE   [kind][bytes]                        next piece; the packet is complete
 //                                                         once `total` bytes have arrived
 //   0x10 HELLO       [kind][u8 mod net version][UTF-8 player name]
-//   0x11 SAMPLE      [kind][u32 seq][i32 day][u8 night][f32 host time]([u32 client pool ops])   state-hash marker
+//   0x11 SAMPLE      [kind][u32 seq][i32 day][u8 night][f32 host time][u32 client pool ops]   state-hash marker
 //   0x12 ROLE        [kind][u8 role]           joining side: 1 play, 2 watch
 //   0x13 ROLE_REPLY  [kind][u8 answer]         host: 1 player, 2 watcher, 3 offer to watch, 4 full
 //   0x14 WATCH       [kind][u8 event][u8 why]  host to a watcher: 1 start joining, 2 end (why below)
@@ -27,10 +27,9 @@
 //                                              peer: what the network overlay shows (docs/port/network-overlay.md)
 // HELLO, ROLE, ROLE_REPLY, WATCH, WATCHING, INFO and the three cheat frames are session control: a
 // receiver handles them on arrival, even before the game owns the connection.
-// Unknown kinds are ignored, so later versions can add frames. A build without the cheat frames
-// ignores CHEATS; a joiner sends CHEAT only to a host that sent CHEATS (docs/port/debug-console.md, "Online").
-// INFO the same way: the host sends it after its HELLO, a joiner answers only a host that sent
-// one (an older host would count an unknown frame from its watcher as a framing error). HELLO
+// Unknown kinds are ignored. A joiner sends CHEAT only to a host that sent CHEATS
+// (docs/port/debug-console.md, "Online").
+// INFO goes out once per side and peer, right after that side's first HELLO. HELLO
 // may come again during a session, with a changed name (docs/port/player-names.md).
 // Pieces of one packet are never
 // interleaved with other frames: a sender emits them back to back, and the relay keeps the
@@ -335,23 +334,22 @@ namespace K2C.Mod.Net
             /// <summary>
             /// How many pool spawns and despawns (game messages 111/112) of the playing client the
             /// host game had handled at this marker. Lets the client leave out the ones still on
-            /// their way (StateHash). Absent in frames of older builds.
+            /// their way (StateHash).
             /// </summary>
             public uint PeerPoolOps;
-            public bool HasPeerPoolOps;
         }
 
-        public const int SampleSize = 14, SampleSizeWithPoolOps = 18;
+        public const int SampleSize = 18;
 
         public static byte[] Sample(SampleKey key)
         {
-            var frame = new byte[key.HasPeerPoolOps ? SampleSizeWithPoolOps : SampleSize];
+            var frame = new byte[SampleSize];
             frame[0] = KindSample;
             WriteU32(frame, 1, key.Seq);
             WriteU32(frame, 5, unchecked((uint)key.Day));
             frame[9] = (byte)(key.Night ? 1 : 0);
             WriteU32(frame, 10, unchecked((uint)BitConverter.ToInt32(BitConverter.GetBytes(key.HostTime), 0)));
-            if (key.HasPeerPoolOps) WriteU32(frame, 14, key.PeerPoolOps); // older readers ignore it
+            WriteU32(frame, 14, key.PeerPoolOps);
             return frame;
         }
 
@@ -363,11 +361,7 @@ namespace K2C.Mod.Net
             key.Day = unchecked((int)ReadU32(frame, offset + 5));
             key.Night = frame[offset + 9] != 0;
             key.HostTime = BitConverter.ToSingle(BitConverter.GetBytes(unchecked((int)ReadU32(frame, offset + 10))), 0);
-            if (count >= SampleSizeWithPoolOps)
-            {
-                key.PeerPoolOps = ReadU32(frame, offset + 14);
-                key.HasPeerPoolOps = true;
-            }
+            key.PeerPoolOps = ReadU32(frame, offset + 14);
             return true;
         }
 

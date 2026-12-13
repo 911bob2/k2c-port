@@ -250,7 +250,7 @@ namespace K2C.Mod.Cheats
                     done(new CheatResult(CheatStatus.Refused, OnlyMonarchs));
                     return;
                 }
-                // Only to a host that said it allows cheats: one of an earlier build never hears of them.
+                // Only to a host that said it allows cheats (its CHEATS frame); any other host never hears of them.
                 if (!CheatPolicy.HostAllows)
                 {
                     done(new CheatResult(CheatStatus.Refused, "The host has not switched the debug console on."));

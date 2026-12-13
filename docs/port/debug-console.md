@@ -28,19 +28,39 @@ command language, `CheatRunner.cs` running commands, `CheatConsole.cs` the conso
 | `bool CampaignMarked` | the campaign being played carries the mark (online: the host's campaign) |
 | `bool FollowsHost`, `bool HostKnowsCheats` | this side follows a host's policy; that host sent it |
 
-The switch is off at start, and goes off again at the title screen and whenever another campaign
-is loaded (it belongs to the campaign being played: `CampaignSaveData.current` is another
-object). The game's own saves (the dawn autosave, `save`) keep it and the lasting commands on; the
-rig test checks this after a skip to dawn. Sailing to another land is meant to keep it; that is
-not tested (if the game reloads the campaign's data on the way, the switch goes off there as
-well). It is not saved. Turning it off also ends the lasting commands and stops a running skip;
-the mark stays.
+The switch is off at start and belongs to the campaign being played, not to a reign or a land.
+It stays on, with the lasting commands, through everything that keeps the campaign: the game's
+own saves (the dawn autosave, `save`), a lost crown (a new reign), sailing to another land or back
+to an earlier one, an island restarted, and the game's loss in a Greed Queen fight, which reloads
+the campaign's last save. It goes off when another campaign is played (another
+`CampaignSaveData` object, other than that reload), when this side joins someone else's game, and
+when the program starts; it is not saved, so SAVE + QUIT (which ends the program) and a restart
+bring the campaign back with the switch off. Turning it off also ends the lasting commands and
+stops a running skip; the mark stays.
+
+How the mod tells (`CheatPolicy.Tick`, the rule in `Cheats/CampaignContinuity.cs`): the game
+loads every land, also after a lost crown, through its loading states (`ProgramDirector`:
+`LoadingIslandSaveData`, `ShowingSplash`, ... `RunningGame`), with no campaign for a while and then
+the same `CampaignSaveData` object again. While no campaign is there everything is held, the mark
+too, so the host's CHEATS word does not change while a land loads. The same object keeps the
+switch; another object turns it off. The one exception is the reload after a loss
+(`Game.OnLossReload`, then `Game.Result.Reload`): the game reads its global save from disk again,
+a new object of the same slot. The mod notes the slot (`currentCampaign`, `currentChallenge`)
+when the game announces that reload, and the next campaign played in that slot, if it is not a new
+one, keeps the switch and the lasting commands. Reloads for other reasons (the game's own cloud
+sync, `Game.Reload`) are another copy of the save, like an installed archive, and turn it off.
+Earlier builds turned the switch off on every land load: they took `ShowingSplash` for the title
+screen, which this game passes whenever it loads a land. Reproduced on the rig with those builds:
+the switch and the lasting commands were off after a lost crown and after each sail, the mark was
+dropped for the moment of each load (and with it the host's word to the joiners), and a loss
+reload lost a mark that no save had yet.
 
 The Mod page shows the switch (`Cheats/CheatSetting.cs`; [mod-settings.md](mod-settings.md)): key
 `debug.console`, label "Debug console", a live toggle that reads `CheatPolicy.HostAllows`, calls
 `CheatPolicy.SetHostAllows` and is shown while `CheatPolicy.CanSet`, so only a player alone or
-hosting, in a campaign, has the entry. Nothing is stored for it; the page follows the policy when
-the policy switches itself off (`tests/integration/test_debug_console_setting.py`).
+hosting, in a campaign, has the entry (not while a land loads). Nothing is stored for it; the page
+follows the policy when the policy switches itself off, and shows it still on after a lost crown
+and after sailing (`tests/integration/test_debug_console_setting.py`).
 
 ## The console
 
@@ -171,9 +191,13 @@ both readers stay as they were.
 - What the game does to the list: only `CampaignSaveData.AddShownOracleHint` (called by
   `Oracle`) adds to it and `Contains` reads it; nothing in the game removes from it or clears it,
   and an unknown key is never looked up. Losing the crown (a new reign, `Game._Run`: `reign++` on
-  the same campaign), restarting an island (`ProgramDirector`, `Game.Result.RestartIsland`: the
-  island's data is deleted, the campaign kept) and sailing keep the campaign object and its
-  mark. Only a new campaign replaces it: `GlobalSaveData.CreateNewCampaign` (a new game in the
+  the same campaign, which the game then saves), restarting an island (`ProgramDirector`,
+  `Game.Result.RestartIsland`: the island's data is deleted, the campaign kept) and sailing keep
+  the campaign object and its mark (rig test). The game's loss in a Greed Queen fight
+  (`Game.LossReload`) does not save: it reads the campaign's last save again, so a mark set since
+  then would be lost with the command's effects; the mod puts it back on the copy that comes back
+  (see "The switch"; rig test with a save made before the first command). Only a new campaign
+  replaces it: `GlobalSaveData.CreateNewCampaign` (a new game in the
   slot, `Game.Result.RestartCampaign` handled in `ProgramDirector`, `IslandSaveData.Save` when the
   slot is empty, the global save's own wipe) and, for a challenge, `GlobalSaveData.DeleteChallenge`
   / `TryDeleteChallenge` (restarting the challenge). That new campaign starts from nothing, no
@@ -232,13 +256,10 @@ the entry. A campaign without the entry is left alone, so the game's own uses of
 monarch on the boat, a steed's jump attack) are untouched; switching `invulnerable` off while one of
 those is in effect also clears it, which the game sets again when it next needs it.
 
-Versions (decision B): the network tag stays `m1`. A joiner of an earlier build ignores CHEATS
-(unknown kind) and never sees the debug console on; it can still play. A host of an earlier build never
-sends CHEATS, so a joiner of this build never sends CHEAT to it. Known limitation: with an
-earlier-build client and infinite money on, that client's own purse still pays (its game never
-sets `Wallet.InfiniteMoney`), so its purse drifts from the host's until the host's next purse
-message; the hashes can differ meanwhile. Invulnerability still holds there, since the host
-decides damage. A joiner of an earlier build also shows none of the notices below.
+Versions (decision B): the network tag stays `m1`. Every peer of a session runs 0.2.0 or later
+(the tag carries the game version, and builds before 0.2.0 are for another game version), so every
+host sends CHEATS and every joiner reads it. A joiner sends CHEAT only once the host's CHEATS
+said "allowed".
 
 **Notices for the people playing with the host.** The mark and the switch must be hard to miss
 for whoever joins, not only readable in the pause menu (`CheatNotices.cs`):
@@ -284,13 +305,16 @@ Through `Automation.Extensions` (only while automation is on):
 | `cheat` | `text`; `what` `console` (default: pause menu, DEBUG CONSOLE, field, RUN, as a player) or `direct` (the same entry point without the menu); `wait` s | the state plus `status` (`done`, `refused`, `failed`, `info`, or `pending` after `wait`) and `result` |
 | `cheat_console` | `action` `open`, `menu` (only the pause menu), `close` (also the menu), `back` (only the console), `select` (the menu's selection on the DEBUG CONSOLE button), `save_quit` (the menu's own save and quit, to the title), `state`, `dump` (the console's objects with screen rectangles) | the state |
 | `cheat_test_hit` | `value` 1 or 2: one blow on that monarch through the game's damage call, where the world is (test hook) | the state |
+| `cheat_test_end` | `what`: `lose` (`Game.Lose`, the call the game makes when the last crown is taken), `loss_reload` (`Game.LossReload`, its loss in a Greed Queen fight), `sail` with `value` the land (`Game.SailAway` with no boat group and that land, as the game's own debug panel sails), `advance` (the signal the game's tap gives on its loss, loss-reload and sailing screens). Where the world is, while the game plays (`advance`: on those screens). Test hook, not a console command | the state |
 
 State: `allowed`, `can_set`, `follows_host`, `host_knows_cheats`, `infinite_money`,
-`invulnerable`, `marked`, `executed` (commands this side ran), `skipping`,
+`invulnerable`, `marked`, `mark_drops` (how often the published mark went from set to unset in
+this program; within one campaign it stays), `executed` (commands this side ran), `skipping`,
 `wallet_infinite_money`, `p1_/p2_coins`, `p1_/p2_gems`, `p1_/p2_invulnerable`, `role`,
 `dlc_owned`, `biome`, `is_watcher`, `can_use`, `console_ready`, `console_open`,
 `console_button`, `mark_label`, `menu_shown`, `menu_interactable`, `holding_menu`, `selected`
-(the menu's selected object), `program_state`, `invulnerable_note`,
+(the menu's selected object), `program_state`, `game_state`, `land` and `reign` (of
+`CampaignSaveData.current`, -1 while there is none), `invulnerable_note`,
 `saved_invulnerability_cleared`, `notice_text`, `notice_why` (`join_marked_on`, `join_marked`,
 `join_on`, `on`, `off`, `marked`, `host_on`, `host_player_joined`), `notice_age` (s), `notice_count`,
 `notice_popup` (the last went to the game's popup), `notice_popup_visible`, `notice_popup_text`
@@ -306,7 +330,8 @@ the same commands. Events: `cheat` (on the side that ran a command: `status`,
   `cheat-player` (a CHEAT before ROLE and while pending gets no answer; one while the host is off
   is refused; a flood of 12 gets 5 answers and one "slow down"; after the window it is answered
   again; an oversized, a truncated CHEAT and a CHEAT_RESULT cost the place) and `cheat-watcher`
-  (refused "Only the monarchs"; three CHEATS frames send it home).
+  (refused "Only the monarchs"; three CHEATS frames send it home). Its unit mode also checks the
+  switch's rule across a campaign (`Cheats/CampaignContinuity.cs`).
 - `tests/unit/test_saves.py` (`CheatMark`), `tests/integration/test_saves_java.py`: the mark in
   `saves info` and through both archive readers.
 - `tests/integration/test_cheats.py` on the desktop rig
@@ -315,13 +340,21 @@ the same commands. Events: `cheat` (on the side that ran a command: `status`,
   command, the switch and lasting commands past the dawn save, switching off while a skip waits
   (the skip stops, the console closes, the selection moves), the mark after save, kill, restart,
   save and quit, and an archive both ways, saved invulnerability not coming back, a challenge run
-  marked as a challenge. Online (host, client, watcher): the raw-frame scenarios, refused while
+  marked as a challenge, and with `cheat_test_end` a loss reload over a save made before the
+  first command, a lost crown, sailing to the next land and back: the switch, a lasting command
+  and the mark stay, the mark never drops on the way (`mark_drops`), and it is on disk after
+  the next save. Online (host, client, watcher): the raw-frame scenarios, refused while
   off, the client's commands run by the host, invulnerability on the client's side and against a
   blow on the host, skips through dusk and midnight asked by the client, the host's own command,
-  the watcher refused, matching hashes.
+  the watcher refused, matching hashes, and the host sailing to another land with the console on:
+  its switch and mark stay, and the client follows and gets no notice for it (the watcher leaves
+  first: a land change ends watching, [multiplayer.md](multiplayer.md)).
+- `tests/integration/test_debug_console_setting.py`: the Mod page's entry still on after a lost
+  crown and after sailing.
+- `tests/integration/test_web_extras.py` runs the same rig classes with browser instances.
 
-Not tested: sailing to another land with the debug console on (the switch is meant to stay); the title
-screen during a session (the desktop build's "save and quit" ends the program; the switch is
-reset there by code, `CheatPolicy.Tick`); typing with real keys (see "The console"); a running
-skip stopped because the asking client left (`CheatRunner.StepSkip`, code only); an earlier-build
-peer against this build with the debug console on.
+Not tested: a real Greed Queen fight (the loss reload is started through `cheat_test_end`, the
+game's own call); a lost crown online (online only the host's sail is tested); the game's own cloud
+sync reload (`Game.Reload`, code only: it turns the switch off); typing with real keys (see "The
+console"); a running skip stopped because the asking client left (`CheatRunner.StepSkip`, code
+only); an earlier-build peer against this build with the debug console on.

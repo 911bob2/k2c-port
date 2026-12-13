@@ -308,7 +308,7 @@ internal static class Program
             Peer = 1, Role = "PLAYER", Name = "Anna", Path = 2, PeerOnDirect = true, RttMs = 23,
             Rtt = new RingStats { Valid = 3, Min = 19, Max = 61, Average = 24.4, Variation = 4.2 },
             OutRate = 4100, InRate = 3800, Resent = 0, ToDirect = 2, ToRelay = 1, LastReceiveSeconds = 0.1,
-            NetVersion = 1, Patch = "0.1.0", Platform = 1, HasInfo = true,
+            NetVersion = 1, Patch = "0.1.0", Platform = 1,
             DirectWords = "direct, IPv4, through the router",
             Graph = new double[] { 20, 30, -1, 61 }, GraphPath = new[] { 1, 2, 2, 2 },
         });
@@ -316,7 +316,7 @@ internal static class Program
         {
             Peer = 2, Role = "WATCHER", Name = "Ben", Path = 1, PeerOnDirect = false, RttMs = -1,
             Rtt = new RingStats { Min = double.NaN, Max = double.NaN, Average = double.NaN, Variation = double.NaN },
-            OutRate = 900, InRate = -1, NetVersion = 1, HasInfo = false, State = "direct_ended silent",
+            OutRate = 900, InRate = -1, NetVersion = 1, State = "direct_ended silent",
         });
         return s;
     }
@@ -410,7 +410,7 @@ internal static class Program
             Check(texts.Contains("WATCHER BEN  RELAY  --- MS"), "the watcher");
             Check(texts.Contains("  THROUGH THE RELAY"), "relay in words");
             Check(texts.Contains("  DIRECT ENDED SILENT"), "the attempt's end");
-            Check(texts.Contains("  MOD OLDER BUILD  NET M1"), "a peer without INFO");
+            Check(texts.Contains("  MOD ?  NET M1"), "a peer whose INFO has not arrived yet");
             var graphs = lines.Where(l => l.IsGraph).Select(l => l.Graph).ToList();
             Equal(2, graphs.Count, "a graph per peer");
             Equal(0, graphs[0], "the first peer's graph");

@@ -781,6 +781,9 @@ class DepotList(unittest.TestCase):
         self.assertEqual((listed["app"], listed["depot"], listed["manifest"]),
                          (patcherapp.GAME_APP, patcherapp.GAME_DEPOT, patcherapp.GAME_MANIFEST))
         self.assertRegex(listed["game_version"], r"^\d+\.\d+\.\d+$")
+        # Both patchers are for the same copy of the game: the PC patcher's manifest and version.
+        from k2c import pcpatcher
+        self.assertEqual((listed["manifest"], listed["game_version"]), (pcpatcher.DEPOT_MANIFEST, pcpatcher.GAME_VERSION))
         self.assertGreater(len(listed["files"]), 100)
         self.assertEqual(listed["bytes"], sum(item["size"] for item in listed["files"]))
         for item in listed["files"]:

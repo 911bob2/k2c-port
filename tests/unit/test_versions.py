@@ -168,8 +168,8 @@ class BuildsCarryTheVersions(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             parts = Path(folder)
             said = []
-            self.assertEqual(phonebuild.shell_versions(parts, "2.5.0", said.append),
-                             {"version_name": None, "version_code": None})
+            with self.assertRaises(ToolError):
+                phonebuild.shell_versions(parts, "2.5.0", said.append)
             (parts / version.SHELL_RECORD).write_text(json.dumps(version.shell_record("2.5.0")), encoding="utf-8")
             self.assertEqual(phonebuild.shell_versions(parts, "2.5.0", said.append),
                              {"version_name": f"2.5.0-{version.PATCH_VERSION}", "version_code": version.version_code()})

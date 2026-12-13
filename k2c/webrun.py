@@ -537,6 +537,21 @@ def android_chrome_problem(adb: Path | None, serial: str | None) -> str | None:
     return None
 
 
+#: Chrome's first-run screens (Google's terms of service, sign-in). Until a person has gone through
+#: them on the device, Chrome opens no tab and no DevTools socket; a fresh emulator image starts there.
+CHROME_FIRST_RUN = "org.chromium.chrome.browser.firstrun."
+
+
+class ChromeFirstRun(ToolError):
+    """Chrome on the device waits on its first-run screens, which a person goes through once."""
+
+
+def android_chrome_first_run(adb: Path, serial: str | None) -> bool:
+    """True when the window in front on the device is one of Chrome's first-run screens."""
+    code, text = _adb_text(adb, serial, "shell", "dumpsys window", timeout=60)
+    return code == 0 and any(CHROME_FIRST_RUN in line for line in text.splitlines() if "mCurrentFocus" in line)
+
+
 def android_chrome_version(adb: Path, serial: str | None) -> str | None:
     """The version of Chrome installed on the device (the package manager's ``versionName``)."""
     code, text = _adb_text(adb, serial, "shell", f"dumpsys package {CHROME_PACKAGE}", timeout=60)
@@ -662,7 +677,13 @@ def launch_android(site_port: int, name: str, adb: Path, serial: str | None = No
                        _settings(listener.port if listener else None, token, settings, autostart))
         _adb_text(adb, serial, "shell", "input keyevent KEYCODE_WAKEUP")
         cdp.Browser.start_android_chrome(serial, adb, None)
-        browser = cdp.Browser.attach_android(serial, adb, timeout=60)
+        try:
+            browser = cdp.Browser.attach_android(serial, adb, timeout=60)
+        except ToolError as error:
+            if android_chrome_first_run(adb, serial):
+                raise ChromeFirstRun(f"Chrome on {serial or 'the device'} shows its first-run screens (Google's terms "
+                                     f"of service): open Chrome there once, go through them, then run again") from error
+            raise
         page = browser.new_page("about:blank")
         try:
             page.bring_to_front()

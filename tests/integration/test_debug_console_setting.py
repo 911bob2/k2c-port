@@ -32,7 +32,8 @@ def row(reply: dict) -> dict | None:
 
 @unittest.skipUnless(RUN, SKIP_REASON)
 class SwitchAlone(unittest.TestCase):
-    """One instance: before a campaign, on the page, changed from outside, after a restart."""
+    """One instance: before a campaign, on the page, changed from outside, after a lost crown and
+    after sailing (both keep it on), after a restart."""
 
     @classmethod
     def setUpClass(cls):
@@ -80,6 +81,14 @@ class SwitchAlone(unittest.TestCase):
         g.request("mod_ui", action="close")
         r["console_button"] = g.request("cheat_console", action="open", wait=10, timeout=40, check=False)
         g.request("cheat_console", action="close", check=False)
+        # The switch belongs to the campaign, not to a reign or a land: after the crown is lost
+        # and after sailing it is still on, and the page says so.
+        from tests.integration.test_cheats import _through
+        for key, what, value in (("lose", "lose", None), ("sail", "sail", 1)):
+            r[f"through_{key}"] = _through(g, what, value)
+            r[f"entry_after_{key}"] = entry(g)
+            r[f"page_after_{key}"] = g.request("mod_ui", action="open", timeout=60)
+            g.request("mod_ui", action="close")
         # A stored setting, so that the preference file is known to be the one the mod writes to.
         g.request("mod_settings", action="set", key="hud.coins", value="on")
         g.request("mod_settings", action="set", key="hud.coins", value="off")
@@ -123,6 +132,17 @@ class SwitchAlone(unittest.TestCase):
         self.assertTrue(self.result("policy_set_on")["allowed"])
         console = self.result("console_button")
         self.assertTrue(console.get("console_open"), console)
+
+    def test_a_lost_crown_and_sailing_leave_it_on(self):
+        for key in ("lose", "sail"):
+            self.assertTrue(self.result(f"through_{key}")["after"]["allowed"], key)
+            shown = self.result(f"entry_after_{key}")
+            self.assertEqual((shown["visible"], shown["value"]), (True, 1), key)
+            opened = row(self.result(f"page_after_{key}"))
+            self.assertIsNotNone(opened, key)
+            self.assertTrue(opened["toggle_on"], key)
+        self.assertEqual(self.result("through_lose")["after"]["reign"], self.result("policy_set_on")["reign"] + 1)
+        self.assertEqual(self.result("through_sail")["after"]["land"], 1)
 
     def test_nothing_is_stored_for_it(self):
         prefs = self.result("prefs")

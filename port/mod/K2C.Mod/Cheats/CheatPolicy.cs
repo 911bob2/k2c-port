@@ -17,7 +17,8 @@ namespace K2C.Mod.Cheats
     /// switch calls <see cref="SetHostAllows"/> and shows <see cref="HostAllows"/>.
     ///
     /// The side with world authority decides: a player alone, or the host of an online game. Its
-    /// switch is off at start and goes off again whenever another campaign is loaded. A playing
+    /// switch is off at start and goes off again only when another campaign is played (a lost
+    /// crown, sailing and the game's own reload after a loss keep the campaign). A playing
     /// client or a watcher learns the host's policy from the host (frame CHEATS) and has none of
     /// its own; without word from the host, cheats are off. Main thread only.
     /// </summary>
@@ -48,6 +49,11 @@ namespace K2C.Mod.Cheats
         private static float _nextMarkCheck;
         private static byte _lastFlags;
         private static bool _lastRemote;
+        private static bool _lossReloadHooked;
+        private static bool _carry;             // the game reloads the campaign's last save after a loss
+        private static int _carrySlot;
+        private static int _carryChallenge;
+        private static bool _carryMarked;
 
         /// <summary>
         /// (allowed) whenever <see cref="HostAllows"/> changes, on every side. The other values
@@ -58,6 +64,12 @@ namespace K2C.Mod.Cheats
 
         /// <summary>Any value of the policy changed (also the mark).</summary>
         public static event Action StateChanged;
+
+        /// <summary>
+        /// How often the published mark went from set to unset (for tests). Within one campaign it
+        /// never should: only another campaign, or leaving someone else's game, takes it away.
+        /// </summary>
+        public static int MarkDrops { get; private set; }
 
         /// <summary>Another campaign is now played on this side (world authority; the switch went off).</summary>
         internal static event Action CampaignLoaded;
@@ -224,6 +236,18 @@ namespace K2C.Mod.Cheats
 
         internal static void Tick()
         {
+            if (!_lossReloadHooked)
+            {
+                _lossReloadHooked = true;
+                try
+                {
+                    Game.OnLossReload += OnLossReload;
+                }
+                catch (Exception error)
+                {
+                    Trace.Log("cheats: the game's loss reload cannot be followed: " + error.Message);
+                }
+            }
             var remote = FollowsHost;
             if (remote != _lastRemote)
             {
@@ -231,6 +255,7 @@ namespace K2C.Mod.Cheats
                 _lastRemote = remote;
                 _hostFlags = 0;
                 _heardFromHost = false;
+                _carry = false;
                 if (remote)
                 {
                     // This side's own switch does not wait in the background for its return.
@@ -241,21 +266,34 @@ namespace K2C.Mod.Cheats
             }
             if (!remote)
             {
-                // Between lands and while loading there is no campaign for a moment; that is not
-                // another one. The title screen, or a different campaign, is.
+                // The switch belongs to the campaign, not to an island or a reign: the game loads
+                // every land through its loading screens (a lost crown, sailing, an island
+                // restarted), with no campaign for a while and then the same one again. Only
+                // another campaign turns it off (CampaignContinuity).
                 var campaign = CurrentCampaign();
-                var atTitle = AtTitle();
-                if (atTitle || (campaign != null && !ReferenceEquals(campaign, _campaign)))
+                var step = CampaignContinuity.Decide(campaign != null, ReferenceEquals(campaign, _campaign), _carry,
+                                                     campaign != null && InCarrySlot(), campaign is CampaignSaveData data && data.isNew);
+                switch (step)
                 {
-                    if (!ReferenceEquals(campaign, _campaign) && (_allows || _infiniteMoney || _invulnerable))
-                        Trace.Log("cheats: " + (atTitle ? "back at the title screen" : "another campaign was loaded") + "; cheats are off again");
-                    if (!ReferenceEquals(campaign, _campaign)) _nextMarkCheck = 0f;
-                    _campaign = campaign;
-                    _allows = false;
-                    EndLastingCheats();
-                    if (campaign == null) _marked = false;
-                    else
-                    {
+                    case CampaignStep.Carried:
+                        _carry = false;
+                        _campaign = campaign;
+                        _nextMarkCheck = 0f;
+                        if (_carryMarked && !ReadMark(campaign) && campaign is CampaignSaveData reloaded)
+                        {
+                            // The save it came back from predates the first command; the campaign was cheated in all the same.
+                            reloaded.AddShownOracleHint(MarkKey);
+                            Trace.Log("cheats: the campaign came back from a save made before it was marked; marked again");
+                        }
+                        Trace.Log("cheats: the campaign came back from its last save after a loss; the debug console stays " + (_allows ? "on" : "off"));
+                        break;
+                    case CampaignStep.Other:
+                        _carry = false;
+                        if (_allows || _infiniteMoney || _invulnerable) Trace.Log("cheats: another campaign was loaded; cheats are off again");
+                        _campaign = campaign;
+                        _nextMarkCheck = 0f;
+                        _allows = false;
+                        EndLastingCheats();
                         try
                         {
                             CampaignLoaded?.Invoke();
@@ -264,7 +302,9 @@ namespace K2C.Mod.Cheats
                         {
                             Debug.LogException(error);
                         }
-                    }
+                        break;
+                    // Gap and Same: everything stays as it is, the mark too, so the host's word
+                    // to the others does not flicker while a land loads.
                 }
                 if (campaign != null && Time.realtimeSinceStartup >= _nextMarkCheck)
                 {
@@ -273,6 +313,42 @@ namespace K2C.Mod.Cheats
                 }
             }
             Publish();
+        }
+
+        // The game's loss in a fight with the Greed Queen does not end the reign: it reloads the
+        // campaign's last save (a new campaign object of the same slot). What was on stays on, and
+        // a mark set since that save is put back on the copy that comes back.
+        private static void OnLossReload()
+        {
+            if (FollowsHost) return;
+            try
+            {
+                var save = GlobalSaveData.loaded;
+                _carrySlot = save.currentCampaign;
+                _carryChallenge = save.currentChallenge;
+                _carryMarked = _marked || ReadMark(CurrentCampaign());
+                _carry = true;
+                Trace.Log("cheats: the game reloads the campaign's last save after a loss" + (_carryMarked ? "; it stays marked" : ""));
+            }
+            catch (Exception error)
+            {
+                _carry = false;
+                Trace.Log("cheats: could not note the loss reload: " + error.Message);
+            }
+        }
+
+        private static bool InCarrySlot()
+        {
+            if (!_carry) return false;
+            try
+            {
+                var save = GlobalSaveData.loaded;
+                return save.currentCampaign == _carrySlot && save.currentChallenge == _carryChallenge;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         private static void EndLastingCheats()
@@ -287,6 +363,7 @@ namespace K2C.Mod.Cheats
             var flags = WireFlags;
             if (flags == _lastFlags) return;
             var allowedBefore = (_lastFlags & Framing.CheatAllowed) != 0;
+            if ((_lastFlags & Framing.CheatMarked) != 0 && (flags & Framing.CheatMarked) == 0) MarkDrops++;
             _lastFlags = flags;
             if (Session.Role == SessionRole.Host) Session.SendCheatState(flags);
             var allowed = (flags & Framing.CheatAllowed) != 0;
@@ -298,18 +375,6 @@ namespace K2C.Mod.Cheats
             catch (Exception error)
             {
                 Debug.LogException(error);
-            }
-        }
-
-        private static bool AtTitle()
-        {
-            try
-            {
-                return ProgramDirector.state == ProgramDirector.State.ShowingSplash;
-            }
-            catch (Exception)
-            {
-                return false;
             }
         }
 

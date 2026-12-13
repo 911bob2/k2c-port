@@ -411,7 +411,7 @@ object Engine {
         }
     }
 
-    /** Every game copy this app keeps: the public folder's, and the places earlier versions used. */
+    /** Every game copy this app keeps: in each place [LocalDepot.places] looks. */
     fun deleteGameCopies(context: Context) {
         forgetFrom(context, "source")
         for (place in LocalDepot.places(context)) Runs.delete(place)
@@ -467,66 +467,6 @@ object Engine {
                 }
             }
         }
-    }
-
-    /**
-     * Earlier versions kept the game copy and the built APK in private storage: they move to the
-     * public folder, file by file, so a move cut short goes on at the next start. [progress]: bytes
-     * moved of all. Returns false when there was nothing to move (or it cannot be moved now).
-     */
-    fun migrate(context: Context, progress: (Long, Long) -> Unit): Boolean {
-        if (!Shared.usable(context) || Runs.live() != null) return false
-        val state = Runs.current(context)
-        if (state.status == RunState.RUNNING) return false      // a run the service takes up again: not under its feet
-        val oldGame = Shared.privateGame(context)
-        val oldImport = File(context.filesDir, "depot.import")
-        val apk = Runs.builtApk(context)
-        val bundle = Runs.builtBundle(context)
-        // A finished build's results move; those of a build that has not finished stay with it.
-        val finished = state.status != RunState.FAILED
-        val moveGame = oldGame.isDirectory && !java.nio.file.Files.isSymbolicLink(oldGame.toPath())
-        val moveApk = finished && apk.isFile
-        val moveBundle = finished && bundle.isFile
-        if (oldImport.exists()) Runs.delete(oldImport)     // an import nobody accepted: the player picks the copy again
-        if (!moveGame && !moveApk && !moveBundle) return false
-        val total = (if (moveGame) Shared.size(oldGame) else 0) + (if (moveApk) apk.length() else 0) + (if (moveBundle) bundle.length() else 0)
-        var before = 0L
-        val step = Shared.Progress { done, _ -> progress(before + done, total) }
-        Shared.ensureRoot(context)
-        if (moveGame) {
-            var target = Shared.game(context)
-            if (Shared.hidden(context)) {
-                Shared.useNewGameFolder(context)
-                target = Shared.game(context)
-            }
-            if (File(target, DEPOT_MARKER).isFile && File(oldGame, DEPOT_MARKER).isFile) {
-                Runs.delete(oldGame)                    // the same game is there already
-            } else {
-                Shared.markGameOwn(context)
-                val size = Shared.size(oldGame)
-                Shared.move(oldGame, target, step)
-                before += size
-            }
-            forgetFrom(context, "source")
-            // A stopped build's work holds links to the old place: they still lead to the files.
-            if (state.status == RunState.FAILED) {
-                try {
-                    java.nio.file.Files.createSymbolicLink(oldGame.toPath(), target.toPath())
-                } catch (failed: Exception) {
-                    // the build then starts its stages from the game copy again
-                }
-            }
-        }
-        if (moveApk) {
-            val size = apk.length()
-            val version = BuildRecord.read(context).built
-            Shared.publish(context, apk, Shared.apkName(version), step, null)
-            before += size
-        }
-        if (moveBundle) {
-            Shared.publish(context, bundle, Runs.BUNDLE_NAME, step, null)
-        }
-        return true
     }
 
     // ---- the signing key ----

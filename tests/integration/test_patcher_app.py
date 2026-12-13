@@ -42,8 +42,14 @@ from pathlib import Path
 
 from k2c import patchbundle, patcherapp
 from k2c.androidsdk import ToolError
+from k2c.build import PORT_VERSION
 from k2c.device import Device
 from k2c.version import RELAY_PROTOCOL
+
+# The game and patch versions the app is built with (patcherapp.build: the pinned depot's file list
+# and the tree's patch version).
+APP_GAME_VERSION = json.loads((patcherapp.DATA_DIR / f"depot-{patcherapp.GAME_MANIFEST}.json")
+                              .read_text(encoding="utf-8"))["game_version"]
 
 ROOT = Path(__file__).resolve().parents[2]
 REPORT = ROOT / "work" / "reports" / "patcher-app"
@@ -1007,9 +1013,11 @@ class PatcherAppOnDevice(unittest.TestCase):
         self.fresh(answers=True)
         self.sign_in_made_up("buyer_made_up_player")
         self.assertIn("owns Kingdom Two Crowns and none of its DLC", self.wait_text("steam_summary", "owns", timeout=40))
-        # The last build was made with no DLC (its report as a build from Steam writes it).
+        # The last build was made with no DLC (its report as a build from Steam writes it), from the
+        # game and patch this app builds, so that only the DLC is new.
         local = WORK / "dlc-report.json"
-        local.write_text(json.dumps({"game_version": "2.4.7", "port_version": "0.1.0", "owned_dlc": []}), encoding="utf-8")
+        local.write_text(json.dumps({"game_version": APP_GAME_VERSION, "port_version": PORT_VERSION, "owned_dlc": []}),
+                         encoding="utf-8")
         self.device.adb("push", str(local), "/data/local/tmp/k2c-port.json")
         self.device.shell("chmod 644 /data/local/tmp/k2c-port.json")
         self.device.shell(f"run-as {PACKAGE} sh -c 'mkdir -p files/out && cp /data/local/tmp/k2c-port.json files/out/k2c-port.json'")
@@ -1603,7 +1611,9 @@ class PatcherAppOnDevice(unittest.TestCase):
         self.assertEqual(self.text_of("credit_morphe"), "Inspired by the Morphe manager. No code of theirs is included.")
         self.assertIsNotNone(screen.wait(id="link_morphe"))
         screen.tap_on(id="button_licences")
-        self.assertIn("Inspired by the Morphe manager", self.text_of("licences_text"))
+        # The notices are one text taller than the screen, so they are never wholly on it: read the
+        # node as it is shown (text_of waits for a node that fits on the screen).
+        self.assertIn("Inspired by the Morphe manager", self.wait_text("licences_text", "Inspired by the Morphe manager"))
         self.shot("41-about.png")
 
         # "Delete downloads too" from the build screen's menu: the build stops, the copy and Unity's parts go.
@@ -1667,39 +1677,29 @@ class PatcherAppOnDevice(unittest.TestCase):
         self.fail("the app's check of a shared file did not finish")
 
     def test_10_big_files_go_to_download_k2c_patcher_and_each_can_be_deleted(self):
-        """The game copy and the built APK of an earlier version move from private storage to
-        Download/K2C_Patcher on the first start; a build puts its APK there under its version; the
-        storage screen lists each part with its size and deletes it after saying what that costs."""
+        """The storage screen lists the game copy and the built APK in Download/K2C_Patcher with
+        their sizes and deletes each after saying what that costs; a build puts its APK there under
+        its version."""
         screen = self.screen
         self.fresh(answers=True)
         self.device.shell(f"rm -rf {SHARED}")
         self.device.shell(f"run-as {PACKAGE} rm -f shared_prefs/storage.xml")
-        # What an earlier version left: a game copy (the skeleton) and a finished build in private storage.
-        self.put_depot_skeleton()
-        report = WORK / "storage-report.json"
-        report.write_text(json.dumps({"game_version": "2.4.7", "port_version": "0.1.0", "owned_dlc": []}), encoding="utf-8")
-        self.put_private(report, "k2c-port.json")
-        report.unlink()
-        self.device.shell(f"run-as {PACKAGE} sh -c 'mkdir -p files/out && mv files/k2c-port.json files/out/ "
-                          f"&& head -c 3145728 /dev/zero > files/out/k2c-port.apk'")
-        self.start(screen="home", storage_private="-")
-        deadline = time.monotonic() + 60
-        while time.monotonic() < deadline and "k2c-port-2.4.7-0.1.0.apk" not in self.shared():
-            time.sleep(1)
-        listing = self.shared()
-        self.assertIn("k2c-port-2.4.7-0.1.0.apk", listing)
-        self.assertIn(".nomedia", self.device.shell(f"ls -a {SHARED}"))
+        # A game copy (the skeleton) and a built APK in the public folder, written by the app's own
+        # process: on Android 11 and later it reads only the files it made there.
+        apk = "k2c-port-2.5.3-0.2.0.apk"
+        self.assertTrue(self.app_can(f"mkdir -p '{SHARED}/game/{os.path.dirname(MARKER)}' "
+                                     f"&& echo skeleton > '{SHARED}/game/{MARKER}' "
+                                     f"&& head -c 3145728 /dev/zero > '{SHARED}/{apk}'"),
+                        "the app cannot write to Download/K2C_Patcher")
         self.assertIn("Assembly-CSharp.dll", self.shared("game"))
-        self.assertTrue(self.app_sees(f"game/{MARKER}"), "the app cannot read the game copy it moved")
-        self.assertEqual(self.device.shell(f"run-as {PACKAGE} ls files/depot files/out/k2c-port.apk 2>/dev/null").strip(), "")
-        self.assertIn("k2c-port.json", self.device.shell(f"run-as {PACKAGE} ls files/out"), "the build's report stays private")
-        self.assertTrue(self.absent(id="home_moving"))
+        self.assertIn(apk, self.shared())
+        self.assertTrue(self.app_sees(f"game/{MARKER}"), "the app cannot read the game copy it made")
         # The storage screen: each part, where it is, its size.
         self.start(screen="storage", storage_private="-")
         self.assertEqual(self.text_of("storage_where"),
                          "The game files and the built game are in Download/K2C_Patcher, where a file manager shows them.")
         self.assertEqual(self.text_of("storage_game_where"), "Download/K2C_Patcher/game")
-        self.assertEqual(self.text_of("storage_apk_where"), "Download/K2C_Patcher/k2c-port-2.4.7-0.1.0.apk")
+        self.assertEqual(self.text_of("storage_apk_where"), f"Download/K2C_Patcher/{apk}")
         self.assertEqual(self.text_of("storage_apk_size"), "3 MB")
         self.shot("50-storage.png")
         screen.tap_on(id="button_delete_apk")
@@ -1707,7 +1707,7 @@ class PatcherAppOnDevice(unittest.TestCase):
                          "To install it again or on another phone, you will have to build it again.")
         self.shot("51-storage-delete-apk.png")
         screen.tap_on(id="dialog_dismiss")
-        self.assertIn("k2c-port-2.4.7-0.1.0.apk", self.shared(), "Keep deleted the APK")
+        self.assertIn(apk, self.shared(), "Keep deleted the APK")
         screen.tap_on(id="button_delete_apk")
         screen.tap_on(id="dialog_confirm")
         self.assertEqual(self.wait_text("status_line", "deleted"), "Built game (APK) deleted. 3 MB freed.")
@@ -1720,6 +1720,7 @@ class PatcherAppOnDevice(unittest.TestCase):
         while time.monotonic() < deadline and "k2c-port-" not in self.shared():
             time.sleep(1)
         self.assertRegex(self.shared(), r"k2c-port-[^\s]+\.apk")
+        self.assertIn(".nomedia", self.device.shell(f"ls -a {SHARED}"))
         self.assertEqual(self.device.shell(f"run-as {PACKAGE} ls files/out/k2c-port.apk 2>/dev/null").strip(), "")
         self.start(screen="result", storage_private="-")
         self.assertRegex(self.text_of("result_apk_where"), r"^Saved as Download/K2C_Patcher/k2c-port-.+\.apk\.$")
@@ -1732,7 +1733,7 @@ class PatcherAppOnDevice(unittest.TestCase):
         screen.tap_on(id="dialog_confirm")
         self.wait_text("status_line", "Game files deleted")
         self.assertNotIn("Assembly", self.shared())
-        self.report["checks"]["storage"] = "moved from private, listed, APK and game deleted, a build's APK in the public folder"
+        self.report["checks"]["storage"] = "listed, APK and game deleted, a build's APK in the public folder"
 
     def test_10a_game_files_an_earlier_install_made_cannot_be_read_and_the_app_says_so(self):
         """Files in Download/K2C_Patcher that this install did not make (an earlier install, or here
@@ -1999,6 +2000,7 @@ class ToolsInsideTheApp(unittest.TestCase):
         settings the app wrote (``k2c.phoneweb.from_app``)."""
         self.device.stop(PACKAGE)
         self.device.shell(f"run-as {PACKAGE} rm -rf files/run files/out")
+        self.device.shell(f"rm -f {SHARED}/game.k2cweb")
         folder = f"{EXTERNAL}/depot/{os.path.dirname(MARKER)}"
         self.device.shell(f"mkdir -p {folder} && echo skeleton > {EXTERNAL}/depot/{MARKER}")
         out = self.device.shell(
@@ -2033,7 +2035,10 @@ class ToolsInsideTheApp(unittest.TestCase):
         log = self.device.shell(f"run-as {PACKAGE} cat files/run/logs/web-compile.log")
         self.assertIn("-m, k2c.phoneweb, stage, compile, --config", log)
         self.assertNotIn("K2C_KS_PASS", log)
-        listing = self.device.shell(f"run-as {PACKAGE} ls -l files/out")
+        # A finished build moves the file to Download/K2C_Patcher (Shared.publish); it stays in
+        # files/out only where the public folder cannot be used.
+        listing = (self.device.shell(f"run-as {PACKAGE} ls -l files/out")
+                   + self.device.shell(f"ls -l {SHARED}/game.k2cweb 2>/dev/null"))
         self.assertIn("game.k2cweb", listing)
         done = self.run_steps("webconfig", [{"id": "real", "tool": "python", "args": [
             "-c", "from pathlib import Path\nfrom k2c import phoneweb\n"

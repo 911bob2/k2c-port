@@ -53,7 +53,6 @@ namespace K2C.Mod.Hud
         public int NetVersion = -1;
         public string Patch;
         public byte Platform;
-        public bool HasInfo;
         /// <summary>The last minute, oldest first: round trips (negative: not known) and paths (1 relay, 2 direct).</summary>
         public double[] Graph = new double[0];
         public int[] GraphPath = new int[0];
@@ -149,9 +148,9 @@ namespace K2C.Mod.Hud
                 if (p.State.Length > 0) Add(lines, "  " + Words(p.State));
                 Add(lines, "  SWITCHES " + p.ToDirect.ToString(CultureInfo.InvariantCulture) + "/" + p.ToRelay.ToString(CultureInfo.InvariantCulture) +
                            "  LAST " + Seconds(p.LastReceiveSeconds) + " S");
-                Add(lines, "  " + (p.HasInfo ? "MOD " + Version(p.Patch) : "MOD OLDER BUILD") +
+                Add(lines, "  MOD " + Version(p.Patch) +
                            "  NET " + (p.NetVersion >= 0 ? "M" + p.NetVersion.ToString(CultureInfo.InvariantCulture) : "?") +
-                           (p.HasInfo ? PlatformSuffix(p.Platform) : ""));
+                           PlatformSuffix(p.Platform));
             }
             return lines;
         }

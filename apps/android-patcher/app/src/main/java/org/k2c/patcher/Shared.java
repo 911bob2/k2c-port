@@ -158,7 +158,7 @@ final class Shared {
         return usable(context) ? new File(root(context), Runs.BUNDLE_NAME) : null;
     }
 
-    /** The name a built APK gets in the public folder: {@code k2c-port-2.4.7-0.1.0.apk}. */
+    /** The name a built APK gets in the public folder: {@code k2c-port-2.5.3-0.2.0.apk}. */
     static String apkName(String version) {
         String clean = version == null ? "" : version.replaceAll("[^A-Za-z0-9._-]", "").replaceAll("\\.{2,}", ".")
                 .replaceAll("^[.]+|[.]+$", "");

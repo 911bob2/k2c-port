@@ -80,7 +80,7 @@ You download the Mac version of the game with Steam on a computer and bring it t
    - Mac, in Terminal: `open steam://open/console`
    - Linux, in a terminal: `steam steam://open/console`
 2. In the console, type this and wait for "Depot download complete" (about 2.9 GB):
-   `download_depot 701160 701162 4978316722650737260`
+   `download_depot 701160 701162 8192917642263231940`
 3. Steam prints the folder it saved to, `depot_701162`. Usually:
    - Windows: `C:\Program Files (x86)\Steam\steamapps\content\app_701160\depot_701162`
    - Mac: `~/Library/Application Support/Steam/steamapps/content/app_701160/depot_701162`
@@ -92,10 +92,10 @@ You download the Mac version of the game with Steam on a computer and bring it t
 
 The app checks every file it needs: **Checking files, 812 of 1,240**. Then:
 
-- **This is Kingdom Two Crowns 2.5.0. All files match.** Tap **Next**.
+- **This is Kingdom Two Crowns 2.5.3. All files match.** Tap **Next**.
 - **This is not the Mac version of Kingdom Two Crowns.** Tap **Choose again** and pick the right
   folder or zip.
-- Some files differ or are missing: **N files differ from version 2.5.0 and M are missing. The
+- Some files differ or are missing: **N files differ from version 2.5.3 and M are missing. The
   build may fail, or the game may not work.** Use **Show files** to see which, then download again,
   tap **Choose again** and pick the new zip. **Use anyway**, then **Use anyway** again in the
   question that follows, builds with these files; the result says that they did not pass the check.
@@ -182,7 +182,7 @@ the game, install the new build, then **Load from a file**.
 The big files are in **Download/K2C_Patcher**, where any file manager shows them:
 
 - **game/**: the game files (2.9 GB), downloaded from Steam or brought by you.
-- **k2c-port-2.5.0-0.1.0.apk**: the built game (about 3 GB), named by its version.
+- **k2c-port-2.5.3-0.2.0.apk**: the built game (about 3 GB), named by its version.
 - **game.k2cweb**: the browser file, when you built one.
 
 Unity's parts, the build tools, the signing key and the Steam sign-in stay in the app's own
@@ -199,10 +199,6 @@ again.** The result screen says how much these files take (**These files take 5.
 If you keep the game files, the next build (a new patch, a DLC you bought) skips their download.
 If you keep the APK, you can install the game again without building.
 
-An earlier version of the patcher kept these files inside the app. The first start of this version
-moves them to **Download/K2C_Patcher**, with a progress bar on the home screen; if the phone stops
-the app meanwhile, the move goes on at the next start.
-
 **After reinstalling the patcher** (Android 11 and later): Android lets an app read only the files
 it made itself. If you kept the app's data when you uninstalled it, nothing changes. If not, the new
 install cannot read the game files the old one left there. The home
@@ -211,12 +207,12 @@ can then use them) or **Download again** (the files go into a new folder, **game
 **game** folder with a file manager to get its space back).
 
 On Android 9 and 10 the app asks for access to files on the **Storage** screen; without it, the
-files stay inside the app as before.
+files stay inside the app.
 
 ## 5. Updates
 
-When a new patch exists, the patcher's home card says **Patch 0.1.1 available** and the game says
-once at its title screen **Patch 0.1.1 is available. Update with the K2C Port patcher.** In the
+When a new patch exists, the patcher's home card says **Patch 0.2.1 available** and the game says
+once at its title screen **Patch 0.2.1 is available. Update with the K2C Port patcher.** In the
 patcher, tap **Update**, then **Update and build**: it downloads the patch, checks its signature
 and builds again with the saved game copy, Unity's parts, your answers and your key. Then install as before; your kingdoms
 stay.

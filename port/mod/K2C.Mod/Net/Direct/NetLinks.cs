@@ -9,8 +9,8 @@
 // section 7): one PeerLink per peer the relay announced, each with its relay path and, at times,
 // a direct path (DirectPeer). RelayConnection routes every binary relay item here and takes every
 // frame from here; Session, RelayConnection and WatchFeed send every per-peer frame through Send.
-// With a peer that never announces the link layer (an older build, the browser build today) the
-// link stays plain: frames go on the relay unchanged and nothing else is sent.
+// With a peer that never announces the link layer (the browser build today) the link stays
+// plain: frames go on the relay unchanged and nothing else is sent.
 // Main thread only; one clock for every link. No Unity or game types.
 
 using System;

@@ -57,7 +57,7 @@ sentences such a peer gets that sentence's own words, as before (`TextFit.PeerNa
 
 Both frames go through the relay's opaque binary payload. The relay reads neither of them
 (`docs/port/relay-client-needs.md`, section 8). `K2C_NET_VERSION` keeps its meaning: neither
-frame needs a new protocol number, because older builds skip both safely.
+frame needed a new protocol number.
 
 - **HELLO** (0x10), unchanged in layout: `[0x10][u8 mod net version][UTF-8 name]`.
   - The name runs to the end of the frame and is read up to 64 bytes.

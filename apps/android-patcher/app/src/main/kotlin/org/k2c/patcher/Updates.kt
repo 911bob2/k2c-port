@@ -38,7 +38,7 @@ data class PatchOffer(
  * ```
  * {"patcher": {"version", "page", "min_version",
  *              "android": {"version", "file", "url", "bytes", "sha256", "min_version"}, "pc": {...}},
- *  "games": {"2.5.0": {"patch", "protocol", "min_patcher", "note", "bundle": {"url", "bytes", "sha256"}}}}
+ *  "games": {"2.5.3": {"patch", "protocol", "min_patcher", "note", "bundle": {"url", "bytes", "sha256"}}}}
  * ```
  *
  * Unknown members are ignored. The patch offer comes from `games[<game version>]`, this app's

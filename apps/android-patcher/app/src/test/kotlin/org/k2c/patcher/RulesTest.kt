@@ -181,9 +181,9 @@ class RulesTest {
     @Test
     fun theSampleReleaseFileOfTheSiteIsRead() {
         val info = ReleaseInfo.parse(File("../../site/release.json").readText())
-        assertEquals("1.0.0", info.patcherVersion)
-        assertEquals("0.1.0", info.patches.getValue("2.5.0").version)
-        assertEquals(4194304L, info.patches.getValue("2.5.0").size)
-        assertEquals("the sample forces no patcher update", "", info.minVersion)
+        assertEquals("0.2.0", info.patcherVersion)
+        assertEquals("0.2.0", info.patches.getValue("2.5.3").version)
+        assertEquals(4194304L, info.patches.getValue("2.5.3").size)
+        assertEquals("the sample stops every patcher before 0.2.0", "0.2.0", info.minVersion)
     }
 }

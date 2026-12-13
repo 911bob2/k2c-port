@@ -7,9 +7,9 @@ re-patch.
 
 | Thing | Example | Changes when | Who sets it |
 |---|---|---|---|
-| Game version | `2.5.0`, Steam manifest `4978316722650737260` of depot 701162 | the publisher updates the game | Steam |
-| Patch version | `0.1.0` | we fix a bug or add a feature in the mod, the patch plans, the Java shell or the build scripts | us, semantic versioning |
-| Patcher version | `1.0.0` | the app or its bundled compilers change | us |
+| Game version | `2.5.3`, Steam manifest `8192917642263231940` of depot 701162 | the publisher updates the game | Steam |
+| Patch version | `0.2.0` | we fix a bug or add a feature in the mod, the patch plans, the Java shell or the build scripts | us, semantic versioning |
+| Patcher version | `0.2.0` | the app or its bundled compilers change | us |
 | Protocol version | an integer | co-op peers would no longer understand each other | us, inside the patch |
 
 The game version is the one the game shows in its menu: the constant `BuildInfo.version` in the
@@ -18,7 +18,7 @@ game's assembly, read by `k2c/gameversion.py`. The Mac app's `Info.plist` holds 
 (`docs/decisions.md`, D38).
 
 A patch is made for exact game versions: it lists the manifests it supports. A built game carries
-both: its version name is `GAME-PATCH` (`2.5.0-0.1.0`, as the PC build already names its APK) and its
+both: its version name is `GAME-PATCH` (`2.5.3-0.2.0`, as the PC build already names its APK) and its
 Android version code rises with every patch, so Android installs the new build over the old one and
 keeps the saves (same signing key).
 
@@ -71,7 +71,7 @@ to report (patcher and patch):
   patcher" below); both only use one whose signature verifies with the key built into them. A wrong
   or forged `release.json` can therefore show a false notice and nothing worse.
 
-**In the patcher:** the home card's state line and a badge ("Patch 0.1.1 available", "Patcher 1.0.2
+**In the patcher:** the home card's state line and a badge ("Patch 0.2.1 available", "Patcher 0.2.1
 available" with a link to the release page).
 
 **In the PC patcher** (`k2c/pcupdates.py`, from 2026-12-09): the same check in the console program.
@@ -86,19 +86,19 @@ stored ETag) and the `User-Agent` `K2C-Patcher` (the same for every copy, no ver
 are kept in `updates.json` beside `settings.json`. It tells a newer PC patcher
 (`patcher.pc.version`, else `patcher.version`; nothing when the release has no `patcher.pc`, which
 means no PC download) with its link (`patcher.page`, else `patcher.pc.url`, https only), and a
-newer `games.2.5.0.patch` than the patch it builds now (its own, or a downloaded bundle's):
-- a patch it can apply, with a key built in to check the bundle: "Patch 0.1.1 is available. You
-  have 0.1.0." (with " Patcher 0.2.0 is available too." when there is one), and **Update** beside the
+newer `games.2.5.3.patch` (its own game version's) than the patch it builds now (its own, or a downloaded bundle's):
+- a patch it can apply, with a key built in to check the bundle: "Patch 0.2.1 is available. You
+  have 0.2.0." (with " Patcher 0.2.1 is available too." when there is one), and **Update** beside the
   line on the window's start screen; the console's line ends "To download it: K2C_Patcher_cli updates
-  patch", and the wizard asks "Download patch 0.1.1 (4.1 MB) now and build with it? [Y/n]" before
+  patch", and the wizard asks "Download patch 0.2.1 (4.1 MB) now and build with it? [Y/n]" before
   its first step ("Patch bundles in the PC patcher" below);
-- a patch that needs a newer patcher (`games.V.min_patcher`): "Patch 0.2.0 needs patcher 0.3.0 or
+- a patch that needs a newer patcher (`games.V.min_patcher`): "Patch 0.3.0 needs patcher 0.3.0 or
   newer. You have 0.2.0." with the release page, and no download;
-- without a key built in (a build from source), or with no bundle it can take: "Patcher 0.2.0 is
-  available, with patch 0.1.1. You have patcher 0.1.0 (patch 0.1.0).", or when no newer PC patcher
-  is listed "Patch 0.1.1 is available for game 2.5.0. This PC patcher builds patch 0.1.0; no newer
+- without a key built in (a build from source), or with no bundle it can take: "Patcher 0.3.0 is
+  available, with patch 0.3.0. You have patcher 0.2.0 (patch 0.2.0).", or when no newer PC patcher
+  is listed "Patch 0.2.1 is available for game 2.5.3. This PC patcher builds patch 0.2.0; no newer
   PC patcher is out yet.";
-- "Patcher 0.2.0 is available. You have 0.1.0." when only the patcher is newer.
+- "Patcher 0.2.1 is available. You have 0.2.0." when only the patcher is newer.
 
 The window shows that line at the foot of its start screen with "Open the release page", which
 opens the link only when clicked; the wizard and `build` print it once before they start (waiting
@@ -110,10 +110,10 @@ downloads are possible and what the last answer says; `updates on`, `updates off
 `tests/unit/test_pcupdates.py`, `tests/unit/test_pcpatches.py`.
 
 **In the game:** the bubble shown at the title screen, once per new version and not during play:
-"Patch 0.1.1 is available. Update with the K2C Port patcher." In the browser build: "Patch 0.1.1 is
+"Patch 0.2.1 is available. Update with the K2C Port patcher." In the browser build: "Patch 0.2.1 is
 available. Make a new browser file with the patcher." It is dismissed with a tap and does not come
 back for that version. Comparison is by numeric parts (`v` optional, a missing
-part is 0, a build with a suffix such as `0.1.1-dev` counts as older than `0.1.1`).
+part is 0, a build with a suffix such as `0.2.1-dev` counts as older than `0.2.1`).
 
 Co-op is covered separately by the protocol version: joining a room with a different protocol
 version is refused with a line that says which side has to update, whether or not the check is on.
@@ -153,11 +153,10 @@ per-platform entry is needed: one `make` run writes the bundle both patchers tak
 refuses parts the PC patcher could not build from (`patchbundle.patch_files`, `pcpatches.NEEDED`);
 `patchbundle verify` says whether the PC patcher's build files are there. `games.V.min_patcher` is one
 value for both patchers, which are released together with the same version (a unit test holds
-`pcpatcher.PATCHER_VERSION` equal to the app's `VERSION_NAME`). Old phone patchers read the
-release file as before: nothing in it changed.
+`pcpatcher.PATCHER_VERSION` equal to the app's `VERSION_NAME`).
 
 Why not a PC bundle of its own: it would hold the same files twice, need a second signature and a
-second `games` entry that old phone patchers would have to ignore, and let the two patchers build
+second `games` entry that the phone patcher would have to ignore, and let the two patchers build
 different patches of one version. Why not leave the PC patcher without bundles: a 67 MB download
 and a new unpacked folder for every patch fix, which is what the bundles exist to avoid.
 
@@ -182,9 +181,9 @@ patch in use: the size and SHA-256 against the release file ("The downloaded pat
 the release file names."), the signature over the whole file with the built-in key ("The patch's
 signature does not verify."), the manifest against the files ("The patch's files are not the ones
 its manifest lists.", "A file of the patch is not what its manifest says."), `min_patcher` ("This
-patch needs patcher 0.3.0 or newer."), the game version ("This patch is not for game 2.5.0."), the
+patch needs patcher 0.3.0 or newer."), the game version ("This patch is not for game 2.5.3."), the
 patch version against the release file's, and the files a PC build needs ("The patch lacks files a
-build needs: …"). The console and the window add "The patcher keeps building patch 0.1.0.".
+build needs: …"). The console and the window add "The patcher keeps building patch 0.2.0.".
 
 **The install** (`pcpatches.install`): the files are unpacked into `patch/new/` in the patcher's
 folder (`%LOCALAPPDATA%\k2c-patcher\patch\`), with the bundle and its signature and the manifest
@@ -265,7 +264,7 @@ platform names none of its own), and a `games.V.min_patcher` newer than `patcher
 
 On the start screen, when the installed game is older than the newest patch for its game version:
 
-"Patch 0.1.1 is available. You have 0.1.0." with the notes for the player and **Update**.
+"Patch 0.2.1 is available. You have 0.2.0." with the notes for the player and **Update**.
 
 Update runs the build again with the new bundle. Inputs that did not change are kept: the game
 copy and Unity's parts are not downloaded again, and only the stages whose inputs changed run (the
@@ -274,7 +273,7 @@ stages will run.
 
 When the publisher has updated the game and no patch supports the new version yet, the patcher
 keeps building the supported version: Steam serves older manifests, and both routes ask for the
-manifest by number. The start screen says "The game was updated to 2.5.1. Patches support 2.5.0; you
+manifest by number. The start screen says "The game was updated to 2.5.4. Patches support 2.5.3; you
 can keep playing that." When a patch for the new version exists, Update also fetches the new game
 files (only the chunks that changed).
 
@@ -297,18 +296,18 @@ check FILE` checks it (`check_release` in `k2c/patchbundle.py`), and the sample
  "about": "optional text for people; ignored by every reader",
  "sample": true,
  "patcher": {
-  "version": "1.0.0",
-  "page": "https://…/releases/patcher-1.0.0",
-  "min_version": "0.9.0",
-  "android": {"version": "1.0.0", "file": "k2c-patcher-1.0.0.apk", "url": "https://…/k2c-patcher-1.0.0.apk",
+  "version": "0.2.0",
+  "page": "https://…/releases/v0.2.0",
+  "min_version": "0.2.0",
+  "android": {"version": "0.2.0", "file": "k2c-patcher-0.2.0.apk", "url": "https://…/k2c-patcher-0.2.0.apk",
               "bytes": 104857600, "sha256": "<64 hex>"},
-  "pc": {"version": "1.0.0", "file": "k2c-patcher-1.0.0-windows-x64.zip", "url": "https://…", "bytes": 60817408,
+  "pc": {"version": "0.2.0", "file": "k2c-patcher-0.2.0-windows-x64.zip", "url": "https://…", "bytes": 60817408,
          "sha256": "<64 hex>"}
  },
  "games": {
-  "2.5.0": {
-   "patch": "0.1.0", "protocol": 1, "min_patcher": "1.0.0", "note": "First release.",
-   "bundle": {"url": "https://…/k2c-patch-2.5.0-0.1.0.zip", "bytes": 4194304, "sha256": "<64 hex>",
+  "2.5.3": {
+   "patch": "0.2.0", "protocol": 1, "min_patcher": "0.2.0", "note": "For game 2.5.3.",
+   "bundle": {"url": "https://…/k2c-patch-2.5.3-0.2.0.zip", "bytes": 4194304, "sha256": "<64 hex>",
               "signature": "<base64>", "key_id": "<64 hex>"}
   }
  }
@@ -330,7 +329,7 @@ check FILE` checks it (`check_release` in `k2c/patchbundle.py`), and the sample
 | `….bytes` | its size | a whole number above 0 |
 | `….sha256` | its SHA-256 | 64 lower-case hex digits |
 | `….min_version` | in place of `patcher.min_version` for that platform's patcher | optional, a version without a suffix, not newer than that download's `version` |
-| `games` | one entry per supported game version, keyed by the game's version (`2.5.0`) | required (may be empty) |
+| `games` | one entry per supported game version, keyed by the game's version (`2.5.3`); a patcher or game reads only the entry of the game version it was built for | required (may be empty) |
 | `games.V.patch` | the newest patch for game version V | a version without a suffix |
 | `games.V.protocol` | the co-op protocol that patch speaks | a whole number from 0 |
 | `games.V.min_patcher` | the oldest patcher that can apply it; the bundle's manifest holds the same value | a version, not newer than `patcher.version` |

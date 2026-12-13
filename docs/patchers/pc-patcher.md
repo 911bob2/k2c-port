@@ -26,10 +26,10 @@ console program; before that 73.6 and 155.6 MB with the same parts, 75 and 153 M
 | `K2C_Patcher_cli.exe`, `K2C_Patcher_gui.exe` and `_internal/` | 77 MB (30 MB in the zip) | the two programs (0.40 MB each, 0.24 and 0.26 MB in the zip: PyInstaller's starter and the entry script; the code is in `_internal/`) and what they share: Python 3.14 with tkinter (9 MB) for the window, the pipeline's packages (UnityPy, lz4, texture2ddecoder; for the browser build the ASTC encoder; no FMOD: `fmod_toolkit` and `pyfmodex`, which UnityPy's audio export imports, are left out, and the packaging refuses a folder with an FMOD file in it), the `k2c` package, all the Python code as `.pyc` files. Made with PyInstaller 6.22 (one folder; "Packaging" below). Before the split each `.exe` was 7.6 MB (7.4 MB in the zip) with its own copy of the code: the programs took 73.8 MB unpacked and 37.4 MB in the zip, now 76.7 and 30.4 MB (uncompressed `.pyc` files are larger on disk than the archive was, and smaller in the zip than two archives) |
 | `parts/phonepatch/` | 71 MB | the patch tool, published self-contained for win-x64 (it brings its own .NET runtime) |
 | `parts/lib/` | 4.7 MB | `libk2c_rtc.so` for arm64-v8a and x86_64 (direct connections) |
-| `parts/mod/` | 0.4 MB | the prebuilt mod for game 2.5.0 and the patch plans |
+| `parts/mod/` | 0.4 MB | the prebuilt mod for game 2.5.3 and the patch plans |
 | `parts/web/` | 0.75 MB | the browser build's own: the mod prebuilt for `K2CTarget=web` against the WebGL player's engine assemblies (`mod/`, with the same plans), the port's JavaScript libraries (`lib/`: four `.jslib`, one `.jspre`) and the game page (`page/`) |
 | `parts/java/`, `shell.apk`, `apk/` | 0.2 MB | the port's own classes as dex, the key maker, the manifest and resources, the licence notices |
-| `parts/unity-manifest.json`, `parts/game-2.5.0.json` | 0.5 MB | expected sums of Unity's files and of the game's files (names and hashes only) |
+| `parts/unity-manifest.json`, `parts/game-2.5.3.json` | 0.5 MB | expected sums of Unity's files and of the game's files (names and hashes only) |
 
 The parts are made on our side by `python -m k2c.pcpatcher parts --out <folder> --tools <folder>` (it
 needs the developer's tools: the .NET SDK, a JDK, aapt2, and the game copy; it builds the mod and the
@@ -117,7 +117,7 @@ are written `k2c-patcher ...` and are the same on Windows with `K2C_Patcher_cli.
 | Step | PC patcher |
 |---|---|
 | 1. What to build | 1 Android game, 2 Browser build (`game.k2cweb`), 3 Both. The free-space line follows the choice: "Needs about 12 GB free." for the APK, about 11 GB for the browser build, about 21 GB for both |
-| 2. The game | (a) the Mac copy Steam already has on this computer, found by `k2c.steam` (an installed Mac game or `steamapps/content/app_701160/depot_701162`); (b) "download it yourself": the same Steam-console instructions as the phone (`download_depot 701160 701162 4978316722650737260`), then the folder or a zip of it; (c) "sign in with Steam" (`build --steam`, option 1 of the wizard's step 2): the patcher signs in, downloads the Mac version into its own folder and enables the DLC the account's licences name; see "Steam sign-in" below. Every copy is hashed against the shipped list (SHA-1 of the 211 files the build reads): all match, or "N files differ ... and M are missing" with `--use-anyway`, or "This is not the Mac version" with no bypass. A bypass is recorded in the build report |
+| 2. The game | (a) the Mac copy Steam already has on this computer, found by `k2c.steam` (an installed Mac game or `steamapps/content/app_701160/depot_701162`); (b) "download it yourself": the same Steam-console instructions as the phone (`download_depot 701160 701162 8192917642263231940`), then the folder or a zip of it; (c) "sign in with Steam" (`build --steam`, option 1 of the wizard's step 2): the patcher signs in, downloads the Mac version into its own folder and enables the DLC the account's licences name; see "Steam sign-in" below. Every copy is hashed against the shipped list (SHA-1 of the 211 files the build reads): all match, or "N files differ ... and M are missing" with `--use-anyway`, or "This is not the Mac version" with no bypass. A bypass is recorded in the build report |
 | 3. Download | the tables above, after "I agree": for the APK Unity's terms and the Android SDK licence; for the browser build Unity's terms and FFmpeg's GPL, with Unity's WebGL parts and its compiler for the browser named and sized (about 155 MB of the 230) |
 | 4. Server | default `k2c.911bob.dev`; a host, host:port or `wss://` address, optionally `KEY@` in front for a closed server (the key is not built in); `https://<host>/healthz` is read (`service`, `version`, `protocol`, `open`) and the lines of the phone patcher's step 4 are shown (docs/patchers/phone-patcher-flow.md); no answer does not stop the build |
 | 5. Build | the APK's ten stages or the browser build's eleven, each in a process of its own; one line per stage with a count and "about N min left"; Ctrl+C stops, the same command goes on from the stage it stopped in (the compile from the file) |
@@ -266,7 +266,7 @@ picker and the file dialogs, scaling above 100 %, a screen reader.
 at start, at most once in 24 hours, one GET of `release.json` with the stored ETag, nothing about
 the player or the computer sent, silent when it fails, the kept answer used within the day. It
 asks the configured address (none by default), then `https://<host>/release.json` of the server
-the last build was made for (the default server before the first build). It tells a newer PC patcher with its link, or a newer patch for game 2.5.0: one this patcher can
+the last build was made for (the default server before the first build). It tells a newer PC patcher with its link, or a newer patch for game 2.5.3: one this patcher can
 apply is offered for download (only on the player's request: the window's Update, the wizard's
 question, `updates patch`; [patcher-versions.md](patcher-versions.md), "Patch bundles in the PC
 patcher"), one that needs a newer patcher says "Patch 0.2.0 needs patcher 0.3.0 or newer. You have
@@ -322,7 +322,7 @@ Signed in. This account owns Kingdom Two Crowns and 2 of 6 DLC: Norse Lands, Pha
   downloading the game, 812 of 2,800 MB
 Downloaded 2,795 MB (2,795 MB now, 0 MB kept from before).
 checking the game files in ...\k2c-patcher\steam\depot
-This is Kingdom Two Crowns 2.5.0. All files match.
+This is Kingdom Two Crowns 2.5.3. All files match.
 ```
 
 A wrong code: "Steam did not accept that code. Codes change every 30 seconds; try the current one."
@@ -355,7 +355,7 @@ build is unchanged.
 ### The line protocol
 
 The tool runs as `java -Xmx768m -cp <tool jar;the 33 jars> org.k2c.patcher.PcSteamMain download
---dest <folder> --manifest 4978316722650737260`, in the clean environment of the stages. Its
+--dest <folder> --manifest 8192917642263231940`, in the clean environment of the stages. Its
 arguments hold folders and the mode only. One line per message, UTF-8:
 
 | Tool to patcher | Meaning |
@@ -404,9 +404,10 @@ The tool asks for the manifest of the game version the patcher supports (`--mani
 `pcpatcher.DEPOT_MANIFEST`), as the Steam console's `download_depot 701160 701162 <manifest>` of
 route (b) does, not the one Steam's public branch is at. Reason: on 2026-12-08 the anonymous probe
 below found the public branch at manifest **6471002288107979868**, no longer 4978316722650737260
-(2.5.0, the version the shipped mod and the list of expected files are for). A download of the
-public manifest would have failed the file check. The pin lives in the shared sign-in code
-(`SteamSignIn.manifest`), so the phone app asks for the same manifest (from its `depot.json`).
+(2.5.0, the version the shipped mod and the list of expected files were for then). A download of
+the public manifest would have failed the file check. Since the game update 2.5.3 (Steam's public
+build 27314101 of 2026-12-11) the pin is manifest 8192917642263231940. The pin lives in the shared
+sign-in code (`SteamSignIn.manifest`), so the phone app asks for the same manifest (from its `depot.json`).
 
 ### Packaging
 
@@ -446,9 +447,9 @@ Steam, through `pcpatcher.prepare_source`, each run a real JVM process:
   "K2C Port patcher (PC)".
 - That the licence list of a real account gives the right DLC ids from the PC (the code is the
   phone's, which was tested with a real account).
-- That Steam gives a manifest request code for the pinned older manifest 4978316722650737260 now
-  that the public branch has moved on (DepotDownloader and the Steam console do this; not tried
-  with this library).
+- That Steam gives a manifest request code for a pinned manifest older than the public branch (as
+  4978316722650737260 was from 2026-12-08 until the patchers moved to 2.5.3), once the branch
+  moves on (DepotDownloader and the Steam console do this; not tried with this library).
 - The real download: speed, the content servers' answers, a CDN token, resume over the real
   network, and that the copy passes the check.
 - The packaged program's sign-in past its first question. A package made with `--without-parts`
@@ -1091,7 +1092,7 @@ Measured right after, from a second empty patcher folder, the same copy and sett
 - **The signing key** is a new one in the patcher's folder (`%LOCALAPPDATA%\k2c-patcher\keys`), not
   the developer build's key: an APK from the patcher does not install over one from
   `python -m k2c build`, and the other way round.
-- **The list of the game's expected hashes** (`parts/game-2.5.0.json`) and the list for Unity's
+- **The list of the game's expected hashes** (`parts/game-<version>.json`) and the list for Unity's
   files are shipped inside the patcher and have no tracked home for the game's list yet; whether
   names and hashes of game files may be tracked is open (Unity's list is at
   `k2c/data/` since stage 4).
