@@ -12,6 +12,7 @@ and talks to it in JSON lines, one object per line, UTF-8:
   window to program, on its stdin
     first line   {"protocol": 3, "spec": <the engine>, "args": <the job's arguments>}
     then         {"answer": <id>, "value": ...} or {"answer": <id>, "eof": true}   a question's answer
+                 {"answer": <id>, "value": false, "delete": true}  to a ``decide``: delete the old copy
                  {"stop": true}                    stop the job (the end of the input says the same)
                  {"release": <name>}               the stand-in engine's holds (the self-test)
   program to window, on its stdout
@@ -20,6 +21,8 @@ and talks to it in JSON lines, one object per line, UTF-8:
     {"event": "engine", "kind": ..., "fields": {...}}        the engine's events (``Console.event``)
     {"event": "ask", "id": n, "prompt": ..., "secret": bool}  a question (the Steam sign-in's)
     {"event": "decide", "id": n, "checked": {...}}           use files that did not pass the check?
+                                                             ``checked.delete.bytes``: the copy is in the
+                                                             patcher's folder and may be deleted instead
     {"event": "update", "notice": {...}}                     a newer patcher or patch, or too old to build (the updates job);
                                                              "update" true: a patch this patcher can download (the patch job)
     {"event": "result", "value": ...}  {"event": "stopped"}
@@ -475,17 +478,24 @@ class Questions:
     def ask_secret(self, prompt: str) -> str:
         return str(self._ask({"event": "ask", "prompt": prompt, "secret": True}))
 
-    def decide(self, checked: dict) -> bool:
+    def decide(self, checked: dict) -> bool | str:
+        """True (use the files anyway), False (stop) or ``pcpatcher.DELETE`` (delete the old copy,
+        only when ``checked`` offers it)."""
         try:
-            return bool(self._ask({"event": "decide", "checked": checked}))
+            reply = self._ask({"event": "decide", "checked": checked})
         except EOFError:
             return False
+        if reply == pcpatcher.DELETE:
+            return pcpatcher.DELETE if checked.get("delete") else False
+        return reply is True
 
     def give(self, number, message: dict) -> None:
         with self._lock:
             box = self._waiting.pop(number, None)
         if box is not None:
-            box.put(None if message.get("eof") else (message.get("value"),))
+            # A window older than the delete answer sends no "delete": it stays a plain no.
+            box.put(None if message.get("eof") else (pcpatcher.DELETE,) if message.get("delete") is True
+                    else (message.get("value"),))
 
     def close(self) -> None:
         with self._lock:

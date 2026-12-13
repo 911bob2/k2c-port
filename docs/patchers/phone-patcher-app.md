@@ -103,7 +103,7 @@ Under `apps/android-patcher/`:
 | `Vitals.kt` | the technical panel's readings, sampled once a second off the main thread: the tools' memory now and at its peak, free memory, swap, processor use, running compilers, heat, storage, the item rate |
 | `Settings.kt` | the player's answers (`Choices`), what is built and installed (`BuildRecord`), version comparison (`Versions`) |
 | `ServerCheck.kt` | step 4: the typed address as relay and HTTP address, and the question to `/healthz` |
-| `DepotImport.kt` | the "download it yourself" step: a zip or a folder is copied in, every file hashed and compared with `depot.json` |
+| `DepotImport.kt` | the "download it yourself" step: a zip or a folder is copied in, every file hashed and compared with `depot.json`; a copy that matches gets the check's record, one taken with "Use anyway" the player's word |
 | `Updates.kt` | the version check (`ReleaseCheck`) and patch bundles (`PatchBundle`: signature, manifest, unpacking) |
 | `ui/Theme.kt`, `ui/Parts.kt`, `ui/App.kt` | Material 3 themes (system, light, dark, black; the phone's colours on Android 12 and later), shared building blocks, the routing between screens |
 | `ui/Progress.kt`, `Waves.kt` | the wavy progress indicators (ring, bar, busy mark) in the style of Material 3's expressive ones, drawn on a canvas (Material 3's own need version 1.5 and Compose 1.12); `Waves` is their geometry, tested on the PC |
@@ -112,17 +112,18 @@ Under `apps/android-patcher/`:
 | `ui/Build.kt` | step 5: before the build, the progress ring, the technical panel, Details (stages and log) |
 | `ui/More.kt` | Result, Advanced, About |
 | `Wording.kt` | sentences built from numbers: the build time range, the check's "N files differ", counts |
-| `app/src/test/kotlin/.../RulesTest.kt`, `PatchBundleTest.kt`, `StagePlanTest.kt` | unit tests of the rules that need no device (32) |
+| `app/src/test/kotlin/.../*Test.kt` | unit tests of the rules that need no device (110 on 2026-12-13, one of them skipped on Windows, where an ordinary account cannot make symbolic links), among them `CopyCheckTest` (the game copy's check, its record and the spare place for it, the player's word, the copy's version, when step 3 is ready, which copies may be deleted, what a download that does not match deletes and says, the stage plan after the record) and `DepotDownloadTest` (the download's record across manifests, the prune, its case rule and links) |
 | **Engine (Java)** `app/src/main/java/org/k2c/patcher/` | |
-| `PatchService.java` | owns a run: foreground notification with progress, wake lock, resume after a kill, cancel; a run can be limited to the download stages (`only`) |
+| `PatchService.java` | owns a run: foreground notification with progress, wake lock, resume after a kill, cancel; a run can be limited to the download stages (`only`); the plan of a fresh run (which stages are left out, which reads the game copy's record and a patch bundle) is made on the run's worker thread, never on the main thread |
 | `Pipeline.java` | the engine: runs each stage's command as a child process, reads its progress, measures it |
 | `RunState.java`, `Runs.java` | the run's record (with its kind: `build`, `prepare` or `measure`) and where its files are |
 | `StagePlan.java`, `StageInputs.java`, `StageRecord.java` | which stages a run can leave out: each stage's fingerprint, the values of its inputs on this device, and the record of what ran last (`files/stages.json`) |
 | `StageDef.java`, `DeviceCheck.java`, `Estimate.java` | readers of the JSON files; the estimate of the time left |
-| `LocalDepot.java` | a game copy that is already on the device |
+| `LocalDepot.java` | the game copies on the device, the pin they must match (`depot.json`, or the test build's `depot_list`), and which copy a build uses (one that passed the check first) |
+| `CopyCheck.java`, `GameVersion.java` | the check of a copy against the pin (full SHA-256 check, its record `.k2c-checked.json`, the player's word `.k2c-use-anyway.json`) and the copy's version for the messages (the assembly's constant, else Info.plist, as `k2c/gameversion.py`); no Android classes |
 | `SteamSource.java`, `RealSteamSource.java`, `TokenVault.java` | the Steam sign-in as the screens see it; the kept sign-in, sealed with an Android Keystore key |
 | `SteamSignIn.java`, `SteamBackend.java`, `JavaSteamBackend.java` | the sign-in's steps, ownership and download above the wire; the interface to Steam; Steam through JavaSteam |
-| `DepotDownload.java`, `Redactor.java` | the download's bookkeeping (resume, verification, free space); the only way a line reaches the Steam log |
+| `DepotDownload.java`, `Redactor.java` | the download's bookkeeping (resume, verification, free space, a record that never carries a file across manifests, the prune of what the manifests do not list); the only way a line reaches the Steam log |
 | `FakeSteamBackend.java` | a made-up Steam for the tests; in the app only the debuggable build can switch it on |
 | `SigningKey.java`, `InstallReceiver.java` | the signing key (made on the device, export and import); hands an APK to Android's installer |
 | `Tools.java` | the build tools on the device: unpacks the tool archive once, makes the links to the programs, knows every tool's environment (see [phone-patcher-bundle.md](phone-patcher-bundle.md)) |
@@ -162,7 +163,7 @@ files/stages.json        the fingerprint of every stage that last ended well, an
 files/keys/              the signing key
 files/tools/             the unpacked tool bundle (372 MB)
 files/unity/             Unity's parts, fetched once and kept (174 MB for x86_64)
-files/patch/current/     a downloaded patch bundle, unpacked after its signature and files were checked
+files/patch/current/     a downloaded patch bundle with bundle.zip and bundle.sig, used only while it passes PatchOverlay's check
 shared_prefs/storage.xml the game folder's name, and whether this install made it
 ```
 
@@ -187,8 +188,11 @@ A finished APK or browser file goes from `files/out` to the public folder throug
 a rename where it can, else a copy under a `.k2c-move` temporary name that is renamed when it is
 complete. Where the public folder cannot be used, the file stays in `files/out`.
 
-The Storage screen (menu, **Storage**; Result, **Free space**) lists the game files, the APK, the
-browser file, a stopped build's work folder, the tools and Unity's parts, each with its size and a
+The Storage screen (menu, **Storage**; Result, **Free space**) lists the game files (the copy a
+build uses), other game copies (an old copy in another of the app's folders, which a build does
+not use; listed only once the copy in use has passed the check or was chosen anyway, before that
+every copy counts as the game files), the APK, the browser file, a stopped build's work folder, the tools and Unity's parts,
+each with its size and a
 Delete that first says what it frees and costs (`Storage.kt`). Deleting the game files, the tools or
 Unity's parts forgets the records of the stages that made them and of everything built on them, so
 the next run makes them again. The signing key is never listed.
@@ -216,7 +220,8 @@ account now owns other DLC than that build (a build from Steam), one line such a
 now owns Norse Lands. Build again to add it.", and the next thing to do (Start; Show the build; Show the
 download; Resume and Start over; Update, Build again, Install or Install again). **Update** opens step 5
 only when no download of the last build's target would run again (`Engine.downloadsReady`, the stage
-plan); otherwise it opens step 3. Step 3 says Done by the same test, and step 5 with a download
+plan) and the game copy has passed the check or has the player's word to use it anyway (read from
+the check's files only, never hashing); otherwise it opens step 3. Step 3 says Done by the same test, and step 5 with a download
 missing shows "Some downloads for this build are missing. Step 3 fetches them." and **Go to step 3**:
 a build never downloads. A second box appears when a newer patcher
 exists, when a newer patch needs a newer patcher ("Patch 0.2.0 needs patcher 0.3.0 or newer. You
@@ -257,8 +262,16 @@ with which patcher"). The menu leads to Advanced, **Details and log**, and About
      copy with other files: "3 files differ from version 2.5.3 and 1 is missing. The build may
      fail, or the game may not work." (singular and plural as the numbers need), **Show files**,
      **Choose again** (the same picker as last time) and **Use anyway**, which asks once more
-     ("Build with files that did not pass the check?") before it accepts; the result screen then
-     says that the check was bypassed. Under an accepted copy stands the line: "DLC
+     ("Build with files that did not pass the check?", with the warning that co-op players with
+     the supported version will refuse it) before it accepts and keeps the player's word for that
+     copy (`.k2c-use-anyway.json`); the result screen then says that the game was built from a copy
+     that did not pass the check. A copy that matched gets the check's record (`.k2c-checked.json`)
+     at once, so step 3 does not hash it again. A copy already on the device shows as what it is:
+     checked ("Kingdom Two Crowns 2.5.3 is already on this device. All files match."), of another
+     version or failed its check, used anyway (these with **Delete it (SIZE)**), or not checked yet
+     ("A game copy is on this device. It has not been checked yet: the check runs in step 3.", no
+     delete: it may be the right copy). Under an
+     accepted copy stands the line: "DLC
      ownership can't be verified this way. You won't be able to access DLC content. To play with
      your DLC, go back and sign in with Steam." A build from such a copy enables no DLC
      (`PhoneBuildConfig`), and there is no list to tick.
@@ -275,7 +288,12 @@ with which patcher"). The menu leads to Advanced, **Details and log**, and About
    rest. A failure the connection cannot cause (the Steam library refusing an argument) says "The
    download stopped on an error inside the app. Share the log." instead of blaming the connection,
    and the download does not try the same request again. When there is neither a game copy nor a
-   sign-in, the button is **Back to step 2**.
+   sign-in, the button is **Back to step 2**. The game's row checks the copy against `depot.json`
+   ("Checking", "checking the game files 120 / 211") the first time and after any change; a copy
+   of another version stops the step with its version and what differs, the button **Back to step
+   2**, and **Delete the old copy (SIZE)** and **Build with it anyway** (behind a warning) under the
+   reason (phone-patcher-flow.md, "The copy must be the supported version"). The build screen
+   shows the same two when a build stops there.
 4. **Server.** The relay's address, `k2c.911bob.dev` unless the player hosts their own, and
    **Check** (also the keyboard's Done), which asks the server's `/healthz` and says "Reachable,
    version X." or "No answer from this address." A server that does not answer can still be used;
@@ -322,7 +340,8 @@ stages of the last run with their state, time and peak memory (a stage left out 
 unchanged since the last build."), says "Nothing has run yet." before any run, and shows the live
 log in a monospaced face, with Copy log, Export log and Share log.
 
-**Result.** "Your game is ready." with the DLC it has ("DLC in this build: ..."), Install (Install again when this version is installed);
+**Result.** "Your game is ready." with the DLC it has ("DLC in this build: ..."), a warning when the game was built from a copy
+that did not pass the check (`files/out/k2c-copy.json`, written when a build ends), Install (Install again when this version is installed);
 Android's own confirmation follows. The first time, a dialog asks to allow installs from this app
 and opens the setting; coming back with it allowed goes on with the install without a second tap.
 What Android's installer says (installed, cancelled, refused) shows as soon as it says it. Save
@@ -381,17 +400,27 @@ server it builds for: a self-hoster's players ask the self-hoster's server; the 
 and can be switched off. The app reads the release file's canonical form (the one
 `apps/site/release.json` and the mod's `VersionRules.cs` use): the patch on offer is
 `games["<game version>"]` (`patch`, `protocol`, `min_patcher`, `note`, `bundle` with `url`,
-`bytes`, `sha256` and an optional `signature`), the patcher's own update is
+`bytes`, `sha256` (both required for a download), an optional `signature` and `key_id`), the patcher's own update is
 `patcher.android.version` (its page `patcher.page`, else `patcher.android.url`), the oldest
 patcher still allowed to build `patcher.android.min_version`, else `patcher.min_version`
 (`Compat` in `Updates.kt`). A newer patch that this patcher can apply (`min_patcher`) shows on the
 home card and in step 5 ("Update and build"). A kept answer counts only when it came from an
 address the check asks now; after the server or the release address changed, the next start asks
-at once. Update downloads the bundle, compares
-its size and SHA-256 with the release file, verifies the signature (the release file's, else the
-detached one at the bundle's address plus `.sig`) over the whole file, unpacks it beside the current patch, compares every file with the
-bundle's manifest, and only then puts it in place (`files/patch/current`). A build then reads its
-`parts` from there and finds its `k2c` package first on `PYTHONPATH`. The PC patcher takes the same bundle the same way
+at once. Update is refused while a build runs, and before any request when the app has no patch
+key, when the release file gives no `bundle.bytes` or `bundle.sha256`, or when its `bundle.key_id`
+names another key. It downloads at most `bundle.bytes` bytes; the file must have exactly that size
+and SHA-256 before anything else happens. Then the signature is verified over the whole file with
+the app's key (the release file's signature, else the one at the bundle's address plus `.sig`), and
+the bundle is unpacked beside the current patch. Its manifest must name this app's game version, be
+a newer patch than the one the app carries (numbers only; `0.2.1-dev` is older than `0.2.1`), need
+no newer patcher, speak the app's co-op protocol or a newer one, and name the patch the release file
+offers; every file is compared with the manifest. Only then is it put in place
+(`files/patch/current`, with `bundle.zip` and `bundle.sig` kept beside the files and `patch.json`
+written last). The first use in each process (the app's start, a build) checks the installed bundle
+again with the same rule (`PatchOverlay`), the signature and every file's SHA-256 with it: one that
+fails is removed, with a line in the Android log saying why, and the app builds with its own patch;
+while a build runs it is only not used. A build then reads its `parts` from there and finds its
+`k2c` package first on `PYTHONPATH`. The PC patcher takes the same bundle the same way
 ([patcher-versions.md](patcher-versions.md), "Patch bundles in the PC patcher").
 
 ## The pipeline
@@ -411,9 +440,13 @@ A stage in `pipeline.json`:
 
 **Running only what changed.** Each stage gets a fingerprint: the SHA-256 of its definition, the
 values of its `inputs` on this device, and the fingerprints of the stages it `needs`. The values
-(`StageInputs.java`): `game` is where the copy comes from, the expected copy's version and manifest
-and the copy on the device (its marker, the size and time of its `Info.plist`) and, for a Steam
-copy, the owned DLC; `patch` the downloaded patch's version and the SHA-256 of its `patch.json`,
+(`StageInputs.java`): `game` is where the copy comes from, the pin (the expected copy's version,
+manifest and the hash of its list), the copy on the device (its folder, the size and time of its
+marker and of its `Info.plist`), the state of its check (`checked`, `anyway` or `unchecked`) and,
+for a Steam copy, the owned DLC. The check's own files do not change which copy it is; writing the
+record moves the state from `unchecked` to `checked` while `source` runs, and a stage records the
+fingerprint its inputs have when it ends, so the next run finds `source` unchanged
+(`CopyCheckTest`); `patch` the downloaded patch's version and the SHA-256 of its `patch.json`,
 or the one inside the app; `tools` the tool bundle's id and the app's version; `abi`; `options`
 the target, relay, generics and DLC; `device` the build fingerprint and memory. A stage that ended
 well writes its fingerprint to `files/stages.json`; a stage that starts first forgets its own and
@@ -429,7 +462,7 @@ The stages of `pipeline.json`, in order:
 
 | Stage | Command | What it does |
 |---|---|---|
-| `source` | `@builtin:source` | the game copy: one already on the device, or the download from Steam |
+| `source` | `@builtin:source` | the game copy, checked against `depot.json`: one already on the device that passed (from its record, or a full SHA-256 check), or the download from Steam over it; a copy of another version stops it with exit code 7 (exit code 8: the app has no list) |
 | `tools` | `@builtin:tools` | unpacks the tool bundle on first use (a new bundle replaces the old one) and makes the links to the programs |
 | `unity` | `@builtin:unity` | `python -m k2c.unityfetch ensure --out files/unity --abi <abi>`: checks Unity's parts against the list of expected sums the bundle carries and fetches what is missing from Unity. It refuses (exit code 6) until the player has agreed in the consent dialog; with the parts already there it needs neither consent nor network |
 | `calibrate` | `@builtin:calibrate` | compiles the sample file three times and keeps the best time: the device's speed for the estimate |
@@ -468,7 +501,9 @@ Python, with Python's environment from the tool bundle and the signing key's pas
 every such stage (`PhoneBuildConfig.java`): the game copy, Unity's parts (`files/unity`), the tool
 folders, the shipped parts (a downloaded patch's, when one is in place), the work and output folders,
 the ABI, the owned DLC from `files/steam/owned.json` (only for a run whose copy came from the Steam
-sign-in; a copy the player brought enables none; no switch or list can add any), the relay, and from the device class the job count, the memory the
+sign-in; a copy the player brought enables none; no switch or list can add any), `use_anyway` (true
+only when the copy did not pass the app's check and the player chose to build with it; the build
+stops on a copy of another game version unless it is true), the relay, and from the device class the job count, the memory the
 compilers may use (reported memory less 2.5 GB), the low-memory flag and "full" generics. One stage
 per call; exit code 0 is success; a killed resumable stage is called again with `K2C_RESUME_DONE`.
 `@builtin:tools` unpacks the tool bundle and must come before the first such stage. After each
@@ -782,8 +817,9 @@ bundle's stand-in build module), `relay`, `generics` (`full` or `default`), `abi
 `unity_mirror` (another address for Unity's installers), `release_url` (where `release.json` is
 asked for; `-` for nowhere), `import_zip` (a zip in the app's own storage that the "download it
 yourself" step takes as if it had been picked), `depot_list` (the path of a hash list the app can
-read, which the copy check uses instead of `depot.json`; the picker test puts one for its made-up
-copy in the app's external files folder).
+read, which the copy check of step 2 and of the source stage uses instead of `depot.json`, or
+`fake-steam` for the list of the made-up Steam's depot; the picker test puts one for its made-up
+copy in the app's storage, and the screen tests one for the skeleton copy they build from).
 `pipeline`, `phonebuild_fake`, `abi`, `unity_consent`, `unity_mirror`, `steam_fake`,
 `release_url`, `import_zip` and `depot_list` are honoured by the debuggable build only. No switch
 enables DLC: a test run gets DLC only from the made-up Steam's licence list, through the sign-in. The screens' Compose test tags are exposed as resource ids, which is how

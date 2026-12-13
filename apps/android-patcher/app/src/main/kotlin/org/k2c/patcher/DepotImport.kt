@@ -14,11 +14,16 @@ import java.util.zip.ZipInputStream
  * The "download it yourself" route: a game copy the player brought as a zip or a folder is copied
  * into `Download/K2C_Patcher/game` (or the app's storage where that folder cannot be used), and every file the build reads is checked against the list of expected
  * checksums the patcher carries (`depot.json`: names, sizes and SHA-256 sums, no content).
+ * The list is the same pin the build's source stage checks a copy against (LocalDepot.pin): a copy
+ * that matched here gets the record of the check at once ([accept]), so it is not hashed again; a
+ * copy taken with "Use anyway" gets the player's word for that copy ([CopyCheck.allowAnyway]).
  */
 object DepotImport {
     private const val APP = "KingdomTwoCrowns.app/"
 
-    data class Expected(val gameVersion: String, val manifest: String, val bytes: Long, val files: Map<String, Pair<Long, String>>)
+    data class Expected(val gameVersion: String, val manifest: String, val bytes: Long, val files: Map<String, Pair<Long, String>>,
+                        /** SHA-256 of the list's text (CopyCheck.Pin.hash). */
+                        val hash: String = "")
 
     data class Result(
         /** The marker file of the game's macOS build is there. */
@@ -28,6 +33,8 @@ object DepotImport {
         val missing: List<String>,
         val files: Int,
         val error: String = "",
+        /** The pin the files were checked against (its hash), "" without one. */
+        val pinHash: String = "",
     ) {
         val matches: Boolean get() = isGame && differ.isEmpty() && missing.isEmpty() && error.isEmpty()
     }
@@ -41,22 +48,8 @@ object DepotImport {
      * (switch `depot_list`, a file the app can read) that matches a small made-up copy, so the
      * pickers can be tested without the game.
      */
-    fun expected(context: Context): Expected? {
-        if (Engine.debuggable(context)) {
-            val other = Engine.switch(context, "depot_list")
-            if (other.isNotEmpty()) {
-                return try {
-                    parse(File(other).readText())
-                } catch (unreadable: Exception) {
-                    null
-                }
-            }
-        }
-        return try {
-            parse(context.assets.open("depot.json").bufferedReader().use { it.readText() })
-        } catch (absent: Exception) {
-            null
-        }
+    fun expected(context: Context): Expected? = LocalDepot.pin(context)?.let { pin ->
+        Expected(pin.gameVersion, pin.manifest, pin.bytes, pin.files.mapValues { it.value.size to it.value.sha256 }, pin.hash)
     }
 
     fun parse(text: String): Expected {
@@ -122,7 +115,7 @@ object DepotImport {
                 if (sum == null) missing.add(path) else if (sum != want.second) differ.add(path)
             }
         }
-        return Result(isGame, expected?.gameVersion ?: "", differ, missing, tally.sums.size)
+        return Result(isGame, expected?.gameVersion ?: "", differ, missing, tally.sums.size, pinHash = expected?.hash ?: "")
     }
 
     /** Unpack a zip the player picked. Blocks: call it off the main thread. */
@@ -189,8 +182,13 @@ object DepotImport {
         }
     }
 
-    /** Take the staged copy as the game copy of this device (it replaces an earlier one, wherever it was). */
-    fun accept(context: Context): Boolean {
+    /**
+     * Take the staged copy as the game copy of this device (it replaces an earlier one, wherever it
+     * was). [checked]: the check of this import passed (every listed file was hashed as it was
+     * copied and matched), so the record of the check is written. [anyway]: the player chose to
+     * build with a copy that did not pass; that word is kept for this copy.
+     */
+    fun accept(context: Context, checked: Result? = null, anyway: Boolean = false): Boolean {
         val staged = staging(context)
         Engine.deleteGameCopies(context)
         var target = Engine.depotFolder(context)
@@ -201,6 +199,15 @@ object DepotImport {
         }
         val taken = staged.renameTo(target)
         if (taken) Engine.markGameOwn(context)
+        val pin = LocalDepot.pin(context)
+        if (taken && pin != null) {
+            try {
+                if (checked != null && checked.matches && checked.pinHash == pin.hash) CopyCheck.writeRecord(target, pin)
+                else if (anyway) CopyCheck.allowAnyway(target, pin, GameVersion.of(target))
+            } catch (failed: java.io.IOException) {
+                // Without the record the source stage checks the copy itself; without the word it asks again.
+            }
+        }
         return taken
     }
 

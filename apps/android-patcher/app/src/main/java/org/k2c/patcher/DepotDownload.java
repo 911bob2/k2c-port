@@ -8,6 +8,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -26,9 +30,14 @@ import java.util.Map;
  * <ul>
  * <li>A file is written as {@code name.k2c-part} and gets its name only when the SHA-1 of the
  *     whole file equals the manifest's. A file under its final name is complete.</li>
- * <li>On a second run a complete file is recognised by a record of its size and time (and can be
- *     checked again in full with {@code verifyAll}); a part file is read chunk by chunk and only
- *     the chunks whose SHA-1 is wrong are fetched.</li>
+ * <li>On a second run a complete file is recognised by a record of its size, its time and the
+ *     SHA-1 it was checked against (and can be checked again in full with {@code verifyAll}).
+ *     The record counts only when that SHA-1 is the one the manifest of this run gives the file:
+ *     a file recorded for another manifest (an earlier game version) is hashed again, and kept
+ *     only if its content is what this manifest wants. A part file is read chunk by chunk and
+ *     only the chunks whose SHA-1 is wrong are fetched.</li>
+ * <li>{@link #prune} deletes what a download leaves in the folder that none of its manifests
+ *     lists (files of an earlier game version), never the app's own {@code .k2c-} files.</li>
  * <li>A chunk whose content does not hash to its name is thrown away and fetched again; after
  *     {@code tries} failures the run ends with the error, and the next run goes on from there.</li>
  * <li>Names come from the network: a name that would leave the folder is refused.</li>
@@ -184,7 +193,7 @@ final class DepotDownload {
         if (!root.isDirectory() && !root.mkdirs()) {
             throw new IOException("cannot create the folder for the game copy");
         }
-        Map<String, long[]> record = readRecord();
+        Map<String, Known> record = readRecord();
         Result result = new Result();
         List<Entry> files = new ArrayList<>();
         List<Entry> todo = new ArrayList<>();
@@ -229,7 +238,7 @@ final class DepotDownload {
             done = one(entry, done, total, doneFiles, files.size(), result);
             doneFiles++;
             File file = target(entry.path);
-            record.put(entry.path, new long[] {file.length(), file.lastModified()});
+            record.put(entry.path, new Known(file.length(), file.lastModified(), hex(entry.sha1)));
             writeRecord(record);
             listener.progress(done, total, doneFiles, files.size(), entry.path);
         }
@@ -251,17 +260,33 @@ final class DepotDownload {
         }
     }
 
-    private boolean complete(Entry entry, File file, Map<String, long[]> record) throws IOException {
+    /** A complete file as the record knows it: size, time, and the SHA-1 it was found to have ("-" if none was given). */
+    static final class Known {
+        final long size;
+        final long time;
+        final String sha1;
+
+        Known(long size, long time, String sha1) {
+            this.size = size;
+            this.time = time;
+            this.sha1 = sha1;
+        }
+    }
+
+    private boolean complete(Entry entry, File file, Map<String, Known> record) throws IOException {
         if (!file.isFile() || file.length() != entry.size) {
             return false;
         }
-        long[] known = record.get(entry.path);
-        if (!verifyAll && known != null && known[0] == file.length() && known[1] == file.lastModified()) {
+        Known known = record.get(entry.path);
+        // The record counts only for the content this manifest wants: same size, same time, and
+        // checked against the same SHA-1. Another manifest's file of the same size is hashed again.
+        if (!verifyAll && known != null && entry.sha1 != null && known.size == file.length()
+                && known.time == file.lastModified() && known.sha1.equals(hex(entry.sha1))) {
             return true;
         }
         // Not in the record (or asked to check): the file counts only if its content is right.
         if (fileMatches(entry, file)) {
-            record.put(entry.path, new long[] {file.length(), file.lastModified()});
+            record.put(entry.path, new Known(file.length(), file.lastModified(), hex(entry.sha1)));
             return true;
         }
         // Wrong content under the final name: make it a part file, its good chunks are kept.
@@ -403,20 +428,27 @@ final class DepotDownload {
         }
     }
 
-    // ---- the record of complete files: "size time path" per line ----
+    // ---- the record of complete files: a header line, then "size time sha1 path" per line ----
 
-    private Map<String, long[]> readRecord() {
-        Map<String, long[]> record = new HashMap<>();
+    /** The first line of the record. A record without it (made before the SHA-1 was kept) is not read: every file is hashed once more. */
+    static final String RECORD_HEADER = "k2c-depot-files 2";
+
+    private Map<String, Known> readRecord() {
+        Map<String, Known> record = new HashMap<>();
         File file = new File(root, RECORD);
         if (!file.isFile()) {
             return record;
         }
         try (InputStream in = new FileInputStream(file)) {
             byte[] all = readAll(in);
-            for (String line : new String(all, StandardCharsets.UTF_8).split("\n")) {
-                String[] parts = line.split(" ", 3);
-                if (parts.length == 3) {
-                    record.put(parts[2], new long[] {Long.parseLong(parts[0]), Long.parseLong(parts[1])});
+            String[] lines = new String(all, StandardCharsets.UTF_8).split("\n");
+            if (lines.length == 0 || !RECORD_HEADER.equals(lines[0])) {
+                return record;
+            }
+            for (int i = 1; i < lines.length; i++) {
+                String[] parts = lines[i].split(" ", 4);
+                if (parts.length == 4) {
+                    record.put(parts[3], new Known(Long.parseLong(parts[0]), Long.parseLong(parts[1]), parts[2]));
                 }
             }
         } catch (IOException | NumberFormatException broken) {
@@ -425,10 +457,12 @@ final class DepotDownload {
         return record;
     }
 
-    private void writeRecord(Map<String, long[]> record) throws IOException {
-        StringBuilder text = new StringBuilder();
-        for (Map.Entry<String, long[]> one : record.entrySet()) {
-            text.append(one.getValue()[0]).append(' ').append(one.getValue()[1]).append(' ').append(one.getKey()).append('\n');
+    private void writeRecord(Map<String, Known> record) throws IOException {
+        StringBuilder text = new StringBuilder(RECORD_HEADER).append('\n');
+        for (Map.Entry<String, Known> one : record.entrySet()) {
+            Known known = one.getValue();
+            text.append(known.size).append(' ').append(known.time).append(' ').append(known.sha1).append(' ')
+                    .append(one.getKey()).append('\n');
         }
         File temp = new File(root, RECORD + ".new");
         try (FileOutputStream out = new FileOutputStream(temp)) {
@@ -456,7 +490,110 @@ final class DepotDownload {
         }
     }
 
+    // ---- what the manifests do not list ----
+
+    /** What {@link #prune} deleted. */
+    static final class Pruned {
+        int files;
+        long bytes;
+        final List<String> names = new ArrayList<>();
+    }
+
+    /**
+     * Delete from {@code root} every file and folder that none of {@code manifests} lists (and that
+     * is not a folder above a listed one): what an earlier game version left there. The app's own
+     * files at the top of the folder (names starting with {@code .k2c-}) stay. Names are compared
+     * without regard to case: the game's manifests come from a Mac depot, where the file system
+     * ignores case, and a name whose case differs from the manifest's is the same file there.
+     * Anything that is not a plain file or folder (a symbolic link, a Windows junction or other
+     * reparse point) is deleted as a link and never descended into, and no folder is entered whose
+     * real path leaves {@code root}, so nothing outside {@code root} is touched.
+     */
+    static Pruned prune(File root, List<List<Entry>> manifests) throws IOException {
+        java.util.Set<String> keep = new java.util.HashSet<>();
+        for (List<Entry> manifest : manifests) {
+            for (Entry entry : manifest) {
+                String path = folded(entry.path.replace('\\', '/'));
+                while (!path.isEmpty()) {
+                    keep.add(path);
+                    int slash = path.lastIndexOf('/');
+                    path = slash < 0 ? "" : path.substring(0, slash);
+                }
+            }
+        }
+        Pruned pruned = new Pruned();
+        Path rootReal = root.toPath().toRealPath();
+        File[] top = root.listFiles();
+        for (File child : top == null ? new File[0] : top) {
+            if (child.getName().startsWith(".k2c-")) {
+                continue;
+            }
+            prune(child, child.getName(), keep, rootReal, pruned);
+        }
+        return pruned;
+    }
+
+    /** A manifest or disk path as {@link #prune} compares it: case folded the same way on every device. */
+    static String folded(String path) {
+        return path.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static void prune(File file, String path, java.util.Set<String> keep, Path rootReal, Pruned pruned)
+            throws IOException {
+        Path where = file.toPath();
+        BasicFileAttributes attributes;
+        try {
+            attributes = Files.readAttributes(where, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        } catch (java.nio.file.NoSuchFileException gone) {
+            return;
+        }
+        // A junction reads as "other" (and on some systems also as a folder): a link all the same.
+        boolean link = attributes.isSymbolicLink() || attributes.isOther();
+        boolean folder = !link && attributes.isDirectory();
+        if (folder && !where.toRealPath().startsWith(rootReal)) {
+            link = true;
+            folder = false;
+        }
+        boolean kept = keep.contains(folded(path));
+        if (kept && !folder) {
+            return;
+        }
+        if (folder) {
+            File[] children = file.listFiles();
+            for (File child : children == null ? new File[0] : children) {
+                prune(child, path + "/" + child.getName(), keep, rootReal, pruned);
+            }
+            if (kept) {
+                return;
+            }
+        } else {
+            pruned.files++;
+            pruned.bytes += link ? 0 : attributes.size();
+            if (pruned.names.size() < 50) {
+                pruned.names.add(path);
+            }
+        }
+        try {
+            // Files.delete removes a link itself, never what it points to.
+            Files.delete(where);
+        } catch (IOException failed) {
+            throw new IOException("cannot delete a file of an earlier game copy: " + path, failed);
+        }
+    }
+
     // ---- helpers ----
+
+    /** Lower-case hex of a SHA-1, or "-" for none. */
+    static String hex(byte[] sha1) {
+        if (sha1 == null) {
+            return "-";
+        }
+        StringBuilder out = new StringBuilder(sha1.length * 2);
+        for (byte b : sha1) {
+            out.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+        }
+        return out.toString();
+    }
 
     static byte[] sha1(byte[] data) {
         try {

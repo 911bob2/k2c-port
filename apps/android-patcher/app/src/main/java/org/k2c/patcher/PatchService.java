@@ -113,7 +113,8 @@ public final class PatchService extends Service implements Pipeline.Listener {
             return START_STICKY;            // a run is going on already
         }
         RunState state;
-        if (ACTION_START.equals(action)) {
+        final boolean fresh = ACTION_START.equals(action);
+        if (fresh) {
             String target = intent.getStringExtra(EXTRA_TARGET);
             target = target == null ? "android" : target;
             if (!"android".equals(target) && !browserOffered(this)) {
@@ -132,8 +133,9 @@ public final class PatchService extends Service implements Pipeline.Listener {
             state.fakeSpeed = intent.getDoubleExtra(EXTRA_FAKE_SPEED, 1.0);
             state.failStage = intent.getStringExtra(EXTRA_FAIL_STAGE) == null ? "" : intent.getStringExtra(EXTRA_FAIL_STAGE);
             state.failAt = intent.getIntExtra(EXTRA_FAIL_AT, -1);
-            java.util.Set<String> skipped = StageInputs.plan(this, defs, state);
-            logSkipped(skipped);
+            // The plan (which stages are left out) runs on the worker below: it reads the game
+            // copy's record and every listed file's size and time, and a patch bundle's first
+            // look verifies its signature and hashes its files. None of that on the main thread.
         } else {
             state = RunState.load(Runs.stateFile(this));
             if (state == null || !(RunState.RUNNING.equals(state.status) || RunState.FAILED.equals(state.status))) {
@@ -160,11 +162,16 @@ public final class PatchService extends Service implements Pipeline.Listener {
         }
         wakeLock.acquire();
         final Pipeline run = new Pipeline(this, state, defs, this);
+        final RunState planned = state;
+        final LinkedHashMap<String, StageDef> stageList = defs;
         pipeline = run;
         worker = new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
+                    if (fresh) {
+                        logSkipped(StageInputs.plan(PatchService.this, stageList, planned), stageList);
+                    }
                     run.run();
                 } catch (RuntimeException broken) {
                     Log.e(TAG, "the pipeline stopped", broken);
@@ -249,7 +256,7 @@ public final class PatchService extends Service implements Pipeline.Listener {
     }
 
     /** Each stage left out says so in its log, so the log of a run tells which stages ran. */
-    private void logSkipped(java.util.Set<String> skipped) {
+    private void logSkipped(java.util.Set<String> skipped, LinkedHashMap<String, StageDef> defs) {
         java.io.File logs = Runs.logDir(this);
         if (skipped.isEmpty() || (!logs.isDirectory() && !logs.mkdirs())) {
             return;

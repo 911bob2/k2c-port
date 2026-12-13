@@ -8,8 +8,8 @@ re-patch.
 | Thing | Example | Changes when | Who sets it |
 |---|---|---|---|
 | Game version | `2.5.3`, Steam manifest `8192917642263231940` of depot 701162 | the publisher updates the game | Steam |
-| Patch version | `0.2.0` | we fix a bug or add a feature in the mod, the patch plans, the Java shell or the build scripts | us, semantic versioning |
-| Patcher version | `0.2.0` | the app or its bundled compilers change | us |
+| Patch version | `0.2.1` | we fix a bug or add a feature in the mod, the patch plans, the Java shell or the build scripts | us, semantic versioning |
+| Patcher version | `0.2.1` | the app or its bundled compilers change | us |
 | Protocol version | an integer | co-op peers would no longer understand each other | us, inside the patch |
 
 The game version is the one the game shows in its menu: the constant `BuildInfo.version` in the

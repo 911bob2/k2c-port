@@ -374,21 +374,51 @@ class PatcherModel private constructor(val context: Context) {
                 if (folder) DepotImport.fromFolder(context, uri, listener) else DepotImport.fromZip(context, uri, listener)
             }
             if (done.matches) {
-                withContext(Dispatchers.IO) { DepotImport.accept(context) }
-                choices.checkBypassed = false
+                withContext(Dispatchers.IO) { DepotImport.accept(context, checked = done) }
                 checkDownloads()
             }
             copy.finish(done)
         }
     }
 
-    /** "Use anyway": the copy that did not pass the check becomes the game copy. */
+    /** "Use anyway": the copy that did not pass the check becomes the game copy, with the player's word kept for it. */
     fun useAnyway() {
         scope.launch {
-            withContext(Dispatchers.IO) { DepotImport.accept(context) }
-            choices.checkBypassed = true
+            withContext(Dispatchers.IO) { DepotImport.accept(context, anyway = true) }
             checkDownloads()
             copy.accepted = true
+        }
+    }
+
+    /**
+     * Step 3's or the build screen's "Delete the old copy": every copy known to be of another
+     * version (its check failed, the player chose it anyway, or its own files name another
+     * version) is deleted, the run that stopped at it ends, and the player goes to step 2 to bring
+     * or download the version this patcher builds. Copies that were never checked stay. Nothing is
+     * deleted while a run is going: the run may be reading the copy.
+     */
+    fun deleteOldCopy(toStep2: Boolean = true, done: () -> Unit = {}) {
+        if (Engine.runLive()) return
+        scope.launch {
+            val deleted = withContext(Dispatchers.IO) { Engine.deleteWrongCopies(context) }
+            if (!deleted) {
+                done()
+                return@launch
+            }
+            run = withContext(Dispatchers.Default) { Engine.run(context) }
+            copy.result = null
+            copy.accepted = false
+            checkDownloads()
+            if (toStep2) reset(HOME, TARGET, if (choices.source == "steam") SIGNIN else MANUAL)
+            done()
+        }
+    }
+
+    /** "Build with it anyway", after its warning: the player's word for this copy, then the run goes on from the source stage. */
+    fun buildAnyway() {
+        scope.launch {
+            val kept = withContext(Dispatchers.IO) { Engine.useCopyAnyway(context) }
+            if (kept) retry()
         }
     }
 
@@ -549,6 +579,9 @@ class MainActivity : ComponentActivity() {
         model.refreshRecord()
         model.refreshStorage()
         model.checkRelease()
+        // A game copy changed while the app was away (a file manager, a copy put there by hand)
+        // is seen when it comes back: step 3 is not Done for a copy that has not been checked.
+        if (!model.run.running) model.checkDownloads()
     }
 
     override fun onPause() {

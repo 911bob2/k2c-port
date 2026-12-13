@@ -51,8 +51,11 @@ app ids the copy's route gives: Steam's manifest, the sign-in's ``owned.json``, 
 (written into ``k2c-build.json``, not into the code), ``release_url``, ``bundle`` (the file to
 write, default ``game.k2cweb`` beside ``out``), ``astc``, ``tools.phonepatch`` (the patch tool's
 folder) and ``tools.ffmpeg`` (the audio encoder). ``parts`` then also holds ``web/mod`` (the
-prebuilt browser mod and the plans) and, optionally, ``web/page`` (the game page, for serving the
-output folder directly).
+prebuilt browser mod and the plans), ``shell.json`` (the record that names the game version the
+parts were made for, ``k2c/version.py``) and, optionally, ``web/page`` (the game page, for serving
+the output folder directly). With a ``depot``, every stage first compares the copy's game version
+with the parts' and stops on another or an unknown one, unless ``use_anyway`` (true only when the
+player chose to build with a copy that did not pass the check): then a warning line says so.
 
 Programs are named without an extension (``bin/clang++``); where that name is not a file, the
 same name with ``.exe`` is taken, so a Windows toolchain is configured the same way. ``tools.llvm``
@@ -186,6 +189,7 @@ class Config:
     vorbis_library: Path | None = None  # a library that carries FMOD: the audio's setup headers, no encoder
     keep_intermediates: bool = True     # False: what no later stage reads is deleted as soon as it can be
     app: dict | None = None             # the patcher app's settings, when they were what was loaded
+    use_anyway: bool = False            # the player chose to build with a copy that did not pass the check
 
     @staticmethod
     def from_dict(raw: dict) -> "Config":
@@ -254,7 +258,7 @@ class Config:
         optimize = raw.get("optimize", "roundtrip")
         if optimize not in OPTIMIZE:
             problems.append(f"'optimize' must be one of {', '.join(OPTIMIZE)}")
-        for name in ("low_memory", "astc", "keep_intermediates"):
+        for name in ("low_memory", "astc", "keep_intermediates", "use_anyway"):
             if name in raw and not isinstance(raw[name], bool):
                 problems.append(f"'{name}' must be true or false")
         dlc = raw.get("dlc", [])
@@ -280,7 +284,8 @@ class Config:
                       folder("depot", required=False), tuple(sorted(set(dlc))), relay, release_url,
                       folder("bundle", required=False), bool(raw.get("astc", True)),
                       folder("vorbis_library", required=False), bool(raw.get("keep_intermediates", True)),
-                      raw.get("app") if isinstance(raw.get("app"), dict) else None)
+                      raw.get("app") if isinstance(raw.get("app"), dict) else None,
+                      bool(raw.get("use_anyway", False)))
 
     @staticmethod
     def load(path: Path) -> "Config":
@@ -401,7 +406,8 @@ def from_app(raw: dict) -> dict:
         "generics": raw.get("generics", "default"), "link_opt": options.get("link_opt", "O1"),
         "optimize": options.get("optimize", "roundtrip"), "astc": options.get("astc", True),
         "vorbis_library": str(unity / ANDROID_LIBUNITY / str(raw.get("abi")) / "libunity.so"),
-        "keep_intermediates": raw.get("keep_intermediates", True), "app": raw,
+        "keep_intermediates": raw.get("keep_intermediates", True), "use_anyway": raw.get("use_anyway", False),
+        "app": raw,
     }
 
 
@@ -634,7 +640,7 @@ class Unit:
     big: bool = False        # compiled alone, with the heap in a file when one is configured
 
 
-def _unit_flags(language: str, exceptions: bool, defines: tuple[str, ...], includes: list[Path],
+def _base_unit_flags(language: str, exceptions: bool, defines: tuple[str, ...], includes: list[Path],
                 opt: str = "-O3", undefines: tuple[str, ...] = (), threadsafe_statics_off: bool = True) -> tuple[str, ...]:
     flags = [*_HEAD]
     if language == "c++":
@@ -671,6 +677,12 @@ def compile_plan(cpp_dir: Path, il2cpp_root: Path, obj_dir: Path, low_memory: bo
 
     def language(path: Path) -> str:
         return "c" if path.suffix == ".c" else "c++"
+
+    from . import nativebuild
+    maps = nativebuild.source_path_maps(il2cpp_root, cpp_dir)   # no folder names of this machine in the module
+
+    def _unit_flags(*arguments, **options) -> tuple[str, ...]:
+        return _base_unit_flags(*arguments, **options) + maps
 
     units: list[Unit] = []
     generated = sorted(p for p in cpp_dir.rglob("*") if p.suffix in (".cpp", ".c") and p.is_file())
@@ -831,6 +843,7 @@ class Build:
     config: Config
     say: object = print
     markers: dict = field(default_factory=dict)
+    _copy_check: str | None = None
 
     @property
     def cpp(self) -> Path:
@@ -870,6 +883,26 @@ class Build:
             return None
         from .phonebuild import find_data
         return find_data(self.config.depot)
+
+    def copy_check(self) -> str | None:
+        """With a ``depot``: the copy's game version against the one the parts were made for
+        (``k2c.phonebuild.parts_game_version``, ``versions.check_copy_version``), as the Android
+        build checks it. ``"ok"``; ``"bypassed"`` when they differ and ``use_anyway`` is set (a
+        warning line says so); a ToolError that says both versions otherwise. None without a depot
+        (a developer's run on a ``data`` folder or on ``linked`` assemblies)."""
+        if self.config.depot is None:
+            return None
+        if self._copy_check is None:
+            from . import phonebuild, version as versions
+            copy = phonebuild.game_version(self.needs_game("the check of the game copy"))
+            problems, notes = versions.check_copy_version(copy, phonebuild.parts_game_version(self.config.parts),
+                                                          self.config.use_anyway)
+            if problems:
+                raise ToolError(problems[0])
+            for note in notes:
+                self.say(note)
+            self._copy_check = "bypassed" if notes else "ok"
+        return self._copy_check
 
     def needs_game(self, what: str) -> Path:
         data = self.game_data
@@ -925,8 +958,9 @@ def _patch(build: Build) -> list[Path]:
         raise ToolError(f"the patch tool wrote no K2C.Mod.dll into {out}")
     summary = config.work / "patched.json"
     _write_json(summary, {"changed": changed, "owned_dlc": list(config.dlc), "game_version": phonebuild.game_version(data),
-                          "release_url": config.release_url, "patch_version": versions.PATCH_VERSION,
-                          "protocol": versions.PROTOCOL_VERSION, "target": "web"})
+                          "copy_check": build.copy_check(), "release_url": config.release_url,
+                          "patch_version": versions.PATCH_VERSION, "protocol": versions.PROTOCOL_VERSION,
+                          "target": "web"})
     build.say(f"patch: {', '.join(changed)}; owned DLC {list(config.dlc) or 'none'}")
     return [out, summary]
 
@@ -1213,6 +1247,7 @@ def _site(build: Build) -> list[Path]:
     target = webgame.write_description(config.out, description)
     summary = config.work / "site.json"
     _write_json(summary, {"code": code, "relay": config.relay, "owned_dlc": list(config.dlc),
+                          "game_version": game_version, "copy_check": build.copy_check(),
                           "first_load_bytes": webgame.first_load_bytes(config.out, description, "gzip")})
     build.say(f"site: {code['wasm_bytes'] / 2**20:.1f} MiB of WebAssembly, relay {config.relay or 'none'}")
     return [target, config.out / code["framework"], config.out / code["wasm"], summary]
@@ -1372,9 +1407,12 @@ def run_stage(config: Config, stage_id: str, say=print) -> dict:
         progress(1, 1, stage.title)
         release_finished(build)
         return {"stage": stage_id, "skipped": True}
-    prepare_app(config, stage_id, say)
     if stage_id == "link-managed" and config.linked is not None:
         raise ToolError("'linked' is set in the configuration: there is nothing for link-managed to do")
+    # Before any work: a copy of another game version than the parts' stops here (or goes on with a
+    # warning when the player chose to use it anyway), not after the long stages.
+    build.copy_check()
+    prepare_app(config, stage_id, say)
     config.work.mkdir(parents=True, exist_ok=True)
     marker_path(config, stage_id).unlink(missing_ok=True)
     if stage_id != "compile":

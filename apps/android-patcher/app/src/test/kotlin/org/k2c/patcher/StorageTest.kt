@@ -38,6 +38,20 @@ class StorageTest {
     }
 
     @Test
+    fun otherCopiesAndTheCopysFolderShowOnlyWhenTheCopyInUseIsKnown() {
+        // Engine.storage: before the check all copies count as the game files, none as other, and no single folder is named.
+        val unknown = Storage.items(Storage.Found(game = 5 * gb, gameWhere = Storage.SEVERAL, folder = "Download/K2C_Patcher",
+            gameFolder = "game"))
+        assertEquals(listOf("game"), unknown.map { it.id })
+        assertEquals(Storage.SEVERAL, unknown[0].where)
+        // Once the copy in use passed the check: its own folder, and the old copy elsewhere as other copies.
+        val known = Storage.items(Storage.Found(game = 3 * gb, otherGame = 2 * gb, gameWhere = Storage.PRIVATE,
+            folder = "Download/K2C_Patcher", gameFolder = "game"))
+        assertEquals(listOf("game", "game_other"), known.map { it.id })
+        assertEquals(Storage.PRIVATE, known[0].where)
+    }
+
+    @Test
     fun aCopyThePlayerBroughtIsBroughtAgainAndPrivateFilesSaySo() {
         val items = Storage.items(Storage.Found(game = gb, gameFromSteam = false, bundle = 50 * mb, work = 2 * gb))
         assertEquals(listOf("game", "bundle", "work"), items.map { it.id })

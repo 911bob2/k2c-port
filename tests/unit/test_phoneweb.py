@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from k2c import phoneweb
+from k2c import version as versions
 from k2c.androidsdk import ToolError
 
 
@@ -122,6 +123,13 @@ class Configuration(WithTree):
         for word in ("'dlc'", "'relay'", "'release_url'", "'astc'"):
             self.assertIn(word, str(caught.exception))
 
+    def test_use_anyway_is_a_switch_that_is_off_by_default(self):
+        self.assertFalse(self.tree.config().use_anyway)
+        self.assertTrue(self.tree.config(use_anyway=True).use_anyway)
+        with self.assertRaises(ToolError) as caught:
+            self.tree.config(use_anyway="yes")
+        self.assertIn("'use_anyway' must be true or false", str(caught.exception))
+
     def test_optimising_needs_binaryen(self):
         raw = self.tree.raw()
         del raw["tools"]["binaryen"]
@@ -193,6 +201,12 @@ class Compile(WithTree):
             ("zlib", "adler32.c"), ("bdwgc", "gc.c"), ("bdwgc", "krait_signal_handler.c")])
         self.assertEqual(units, self.units())
         self.assertEqual(len({u.object for u in units}), len(units))
+
+    def test_every_compile_maps_the_sources_folders_to_neutral_names(self):
+        cpp, il2cpp = self.tree.work / "il2cpp" / "cpp", self.tree.unity / "il2cpp"
+        for unit in self.units():
+            self.assertIn(f"-ffile-prefix-map={il2cpp}=il2cpp", unit.flags, unit.source.name)
+            self.assertIn(f"-ffile-prefix-map={cpp}=cpp", unit.flags, unit.source.name)
 
     def test_flags_follow_unitys_driver(self):
         by_name = {u.source.name: u for u in self.units()}
@@ -503,6 +517,51 @@ class Stages(WithTree):
         two = phoneweb.stage_key(phoneweb.Build(self.tree.config(dlc=[])), "patch")
         self.assertNotEqual(one, two)
 
+    def copy(self, game: str | None, parts: str | None) -> str:
+        """A made-up game copy of version ``game`` and the parts' record for ``parts``; the depot path."""
+        import plistlib
+        contents = self.tree.root / "depot" / "KingdomTwoCrowns.app" / "Contents"
+        (contents / "Resources" / "Data" / "Managed").mkdir(parents=True, exist_ok=True)
+        write(contents / "Resources" / "Data" / "globalgamemanagers")
+        with open(contents / "Info.plist", "wb") as handle:
+            plistlib.dump({"CFBundleShortVersionString": game} if game else {}, handle)
+        if parts is not None:
+            write(self.tree.parts / versions.SHELL_RECORD, json.dumps(versions.shell_record(parts)))
+        return str(self.tree.root / "depot")
+
+    def test_a_copy_of_another_version_stops_the_build_before_any_work(self):
+        depot = self.copy("2.5.0", "2.5.3")
+        self.linked_wasm()
+        for stage_id in ("patch", "optimize", "site"):
+            with self.subTest(stage=stage_id), redirect_stdout(io.StringIO()), self.assertRaises(ToolError) as caught:
+                phoneweb.run_stage(self.tree.config(depot=depot, optimize="none"), stage_id)
+            self.assertEqual(str(caught.exception), versions.copy_mismatch("2.5.0", "2.5.3"))
+            self.assertFalse(phoneweb.marker_path(self.tree.config(), stage_id).exists())
+        self.assertIn("these parts are for 2.5.3. Download version 2.5.3", versions.copy_mismatch("2.5.0", "2.5.3"))
+        depot = self.copy(None, "2.5.3")
+        with redirect_stdout(io.StringIO()), self.assertRaises(ToolError) as caught:
+            phoneweb.run_stage(self.tree.config(depot=depot, optimize="none"), "optimize")
+        self.assertIn("The version of this game copy is unknown", str(caught.exception))
+
+    def test_use_anyway_builds_with_a_warning_and_the_same_version_without(self):
+        depot = self.copy("2.5.0", "2.5.3")
+        self.linked_wasm()
+        result, text = self.run_stage(self.tree.config(depot=depot, optimize="none", use_anyway=True), "optimize")
+        self.assertFalse(result["skipped"])
+        self.assertIn(versions.copy_warning("2.5.0", "2.5.3"), text)
+        build = phoneweb.Build(self.tree.config(depot=depot, use_anyway=True), say=lambda *_: None)
+        self.assertEqual(build.copy_check(), "bypassed")
+        depot = self.copy("2.5.3", "2.5.3")
+        self.assertEqual(phoneweb.Build(self.tree.config(depot=depot)).copy_check(), "ok")
+        # Without a copy (a developer's run on linked assemblies) there is nothing to compare.
+        self.assertIsNone(phoneweb.Build(self.tree.config()).copy_check())
+
+    def test_parts_without_the_record_name_no_version(self):
+        depot = self.copy("2.5.3", None)
+        with redirect_stdout(io.StringIO()), self.assertRaises(ToolError) as caught:
+            phoneweb.run_stage(self.tree.config(depot=depot, optimize="none", use_anyway=True), "optimize")
+        self.assertIn(f"the parts carry no {versions.SHELL_RECORD}", str(caught.exception))
+
     def test_registration_says_what_is_missing_without_the_web_port(self):
         try:
             import k2c.webbuild  # noqa: F401
@@ -531,6 +590,13 @@ class AppSettings(WithTree):
                            "libs": str(root / "libs")}}
         value.update(changes)
         return value
+
+    def test_the_apps_use_anyway_reaches_this_build(self):
+        root = self.tree.root
+        path = write(root / "phonebuild.json", json.dumps(self.app(use_anyway=True)))
+        self.assertTrue(phoneweb.Config.load(path).use_anyway)
+        path = write(root / "phonebuild.json", json.dumps(self.app()))
+        self.assertFalse(phoneweb.Config.load(path).use_anyway)
 
     def test_the_apps_file_is_told_apart_from_this_builds_own(self):
         self.assertTrue(phoneweb.is_app_settings(self.app()))

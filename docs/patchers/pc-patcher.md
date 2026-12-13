@@ -117,10 +117,36 @@ are written `k2c-patcher ...` and are the same on Windows with `K2C_Patcher_cli.
 | Step | PC patcher |
 |---|---|
 | 1. What to build | 1 Android game, 2 Browser build (`game.k2cweb`), 3 Both. The free-space line follows the choice: "Needs about 12 GB free." for the APK, about 11 GB for the browser build, about 21 GB for both |
-| 2. The game | (a) the Mac copy Steam already has on this computer, found by `k2c.steam` (an installed Mac game or `steamapps/content/app_701160/depot_701162`); (b) "download it yourself": the same Steam-console instructions as the phone (`download_depot 701160 701162 8192917642263231940`), then the folder or a zip of it; (c) "sign in with Steam" (`build --steam`, option 1 of the wizard's step 2): the patcher signs in, downloads the Mac version into its own folder and enables the DLC the account's licences name; see "Steam sign-in" below. Every copy is hashed against the shipped list (SHA-1 of the 211 files the build reads): all match, or "N files differ ... and M are missing" with `--use-anyway`, or "This is not the Mac version" with no bypass. A bypass is recorded in the build report |
+| 2. The game | (a) the Mac copy Steam already has on this computer, found by `k2c.steam` (an installed Mac game or `steamapps/content/app_701160/depot_701162`); (b) "download it yourself": the same Steam-console instructions as the phone (`download_depot 701160 701162 8192917642263231940`), then the folder or a zip of it; (c) "sign in with Steam" (`build --steam`, option 1 of the wizard's step 2): the patcher signs in, downloads the Mac version into its own folder and enables the DLC the account's licences name; see "Steam sign-in" below. Every copy is checked against the shipped list (`parts/game-<version>.json`): first its game version, then the SHA-1 of the 211 files the build reads. The verdicts (`check_source`): all match (`ok`); another or an unknown game version (`other-version`: "This is Kingdom Two Crowns 2.5.0; this patcher builds version 2.5.3. Sign in with Steam in the patcher to download version 2.5.3, or download it yourself in the Steam console: download_depot 701160 701162 <manifest>", the manifest from the list); the list's version with changed or missing files (`differs`: "N files differ ... and M are missing"); "This is not the Mac version" (`not-the-game`, no bypass). `other-version` and `differs` build only with `--use-anyway` (the wizard and the window ask); a bypass is recorded in the build report (`source.check` "bypassed") and goes to the stages as the configuration's `use_anyway` (see "Another game version" below) |
 | 3. Download | the tables above, after "I agree": for the APK Unity's terms and the Android SDK licence; for the browser build Unity's terms and FFmpeg's GPL, with Unity's WebGL parts and its compiler for the browser named and sized (about 155 MB of the 230) |
 | 4. Server | default `k2c.911bob.dev`; a host, host:port or `wss://` address, optionally `KEY@` in front for a closed server (the key is not built in); `https://<host>/healthz` is read (`service`, `version`, `protocol`, `open`) and the lines of the phone patcher's step 4 are shown (docs/patchers/phone-patcher-flow.md); no answer does not stop the build |
 | 5. Build | the APK's ten stages or the browser build's eleven, each in a process of its own; one line per stage with a count and "about N min left"; Ctrl+C stops, the same command goes on from the stage it stopped in (the compile from the file) |
+
+**Another game version.** A copy that did not pass the check (`other-version` or `differs`) stops
+step 2 with "the game files are of another version than this patcher builds" or "the game files
+did not pass the check", and "Use --use-anyway to build with them all the same." With the
+player's word (`--use-anyway`, "2 Use it anyway" in the wizard, "Use these files anyway" in the
+window) the build goes on: the console says "warning: building with game version 2.5.0 all the
+same, as asked: the game may not work, and co-op players with 2.5.3 will refuse it.", and
+`prepare_source` passes `use_anyway: true` into the stages' configuration
+(`build_config`, `web_build_config`), because the stages check the copy's game version against
+the parts' themselves ([phone-patcher-build.md](phone-patcher-build.md), "The copy's version").
+Without that word a copy of another version that no list covers (`unchecked`) is stopped there,
+before the first stage's work.
+
+**Delete the old copy.** When the copy that did not pass the check is one the patcher keeps in its
+own folder (`own_copy`: the sign-in's download `steam\depot\`, or an unpacked zip `depot\`), the
+wizard offers a third answer, "3 Delete the old copy (2.9 GB)", and the window a third button,
+"Delete the old copy (2.9 GB)", with the folder's size; the button asks first ("Delete the old copy
+(2.9 GB)? It is the game copy in the patcher's folder; the files are deleted for good.", Delete or
+Cancel, with Cancel focused). `build --delete-old-copy` does the same
+without a question (not together with `--use-anyway`); without it, the console names the option.
+The deletion (`delete_copy`) removes that folder, and for the sign-in's download also
+`owned.json`, then stops with "Deleted the old copy (2.9 GB). Sign in with Steam to download
+version 2.5.3, or give a copy of version 2.5.3." A folder the player gave is never offered and
+never deleted, nor the zip itself. Tests: `tests/unit/test_pcpatcher.py`
+(`OtherVersionTests`), `tests/unit/test_pcengine.py` (`DeleteAnswerTests`, through the console
+program), `tests/unit/test_pcgui.py` (`DeleteOffer`, a hidden window).
 
 **DLC.** Neither the command line nor `pcpatcher.build()` has a way to name DLC. A copy found
 through Steam's own manifest gets what the manifest lists (`SteamCopy.owned_dlc_app_ids`, the
@@ -152,7 +178,7 @@ the error colour and Start is off; "Version check" below), then "Step N of 5" wi
 | Screen | What it shows |
 |---|---|
 | 1 What to build | three cards: Android game, Browser file, Both, each with one line and the free-space line |
-| 2 Your copy of the game | three routes as cards: "Sign in with Steam" (account name, masked password, "Your password goes to Steam only and is not saved."; then a Steam Guard code field or "approve in the Steam app", the owned DLC sentence, the download's progress), "Use the copy on this PC" (only when `find_source()` found one), "I have the files" (a folder or zip picker, the self-download steps folded with a Copy button, the phone's DLC sentence). Then the file check's progress and its verdict; files that differ show the first names and "Use these files anyway" / "Choose another copy" |
+| 2 Your copy of the game | three routes as cards: "Sign in with Steam" (account name, masked password, "Your password goes to Steam only and is not saved."; then a Steam Guard code field or "approve in the Steam app", the owned DLC sentence, the download's progress), "Use the copy on this PC" (only when `find_source()` found one), "I have the files" (a folder or zip picker, the self-download steps folded with a Copy button, the phone's DLC sentence). Then the file check's progress and its verdict; files that differ show the first names, a copy of another game version says both versions and how to get the right one; both then "Use these files anyway" / "Choose another copy", and for a copy in the patcher's own folder also "Delete the old copy (2.9 GB)" |
 | 3 Downloads | what is fetched and from whom, the licence links, "I agree to these terms"; Next stays off until it is ticked, and nothing is fetched before the build starts |
 | 4 Server | the default address filled in, a line on `KEY@host`, Check; the answer is shown, no answer does not stop the build |
 | 5 Build | where to save (Browse), the time estimate, the free space of both drives when they differ, "Use less memory" (on by itself below `LOW_MEMORY_BELOW_MB` of commit headroom), Start the build |
@@ -193,10 +219,11 @@ version check's job and event, 2026-12-09; version 1 before): JSON objects, one 
 | program to window | `{"event": "line", "text": …}`, `{"event": "moving", "text": …}` | the console's lines |
 | program to window | `{"event": "engine", "kind": …, "fields": {…}}` | the engine's events, as above |
 | program to window | `{"event": "ask", "id": n, "prompt": …, "secret": …}` | a question of the Steam sign-in (account, password, Steam Guard code, approval) |
-| program to window | `{"event": "decide", "id": n, "checked": {…}}` | files that did not pass the check: use them anyway? |
+| program to window | `{"event": "decide", "id": n, "checked": {…}}` | files that did not pass the check: use them anyway? `checked.delete` (`{"bytes": n}`) when the copy is in the patcher's own folder and may be deleted instead |
 | program to window | `{"event": "update", "notice": {"text", "page", "patcher", "patch", "game", "have_patcher", "have_patch", "too_old", "needs_patcher", "update", "offer"}}` | the `updates` job: a newer patcher or patch, or (`too_old` true) a patcher too old to build; the window shows `text`, keeps `page` only when it is an `https://` address, starts no build while `too_old` is true, and shows Update when `update` is true. The job's result is the same notice, or null |
 | program to window | `{"event": "engine", "kind": "download", …}`, then `{"event": "result", "value": {"patch", "text"}}` | the `patch` job (Update): the bundle on offer in the kept release file, downloaded, checked and installed (`k2c.pcpatches`); a refusal ends it with `error` and the reason. The window sends no address: the console program takes the offer from the release file itself |
 | window to program | `{"answer": n, "value": …}` or `{"answer": n, "eof": true}` | the answer, or none (the job ends as stopped) |
+| window to program | `{"answer": n, "value": false, "delete": true}` | to a `decide` that offered it: delete the old copy (a console program that does not know `delete` reads a plain no); the protocol's number is unchanged |
 | window to program | `{"stop": true}` | Stop; the end of stdin says the same |
 | window to program | `{"release": name}` | the stand-in engine's holds (the self-test takes a picture there) |
 | program to window | `{"event": "result", "value": …}`, `{"event": "stopped"}`, `{"event": "error", "kind": "tool" \| "eof" \| "crash", "text": …, "trace": …}` | last |
@@ -394,9 +421,13 @@ library writes to the tool's stdout or stderr becomes a `@log` line through the 
   report records it (`source.dlc`, `source.owned_file`). No other source, no switch.
 - The download's own rules are the phone's `DepotDownload`: files are written as `.k2c-part`,
   every chunk is checked against its SHA-1 and every finished file against the manifest's before
-  it gets its name, and an interrupted run is resumed from the part files. Ctrl+C kills the tool;
-  what it wrote is checked again by the next run, and the patcher's own check of the 211 files runs
-  on every build.
+  it gets its name, and an interrupted run is resumed from the part files. A file counts as
+  already there only when the record beside the copy (`.k2c-depot-files`) holds the SHA-1 the
+  current manifest wants, so a download of another version is fetched again where it differs.
+  After a download pinned to a manifest, the files no downloaded manifest lists (those of an
+  earlier version) are deleted from `steam/depot` (`PcSteamTool` sets `SteamSignIn.prune`; the
+  folder is the patcher's own). Ctrl+C kills the tool; what it wrote is checked again by the next
+  run, and the patcher's own check of the 211 files runs on every build.
 
 ### The game version
 

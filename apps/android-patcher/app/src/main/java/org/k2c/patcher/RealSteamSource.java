@@ -86,14 +86,14 @@ final class RealSteamSource implements SteamSource {
     }
 
     /**
-     * The manifest of the game version this patcher's patch is made for (depot.json), so that a
-     * game update on Steam does not hand the build files the patch does not fit. 0 if not known.
+     * The manifest of the game version this patcher's patch is made for (the pin, depot.json), so
+     * that a game update on Steam does not hand the build files the patch does not fit. 0 if not known.
      */
     private long supportedManifest() {
+        CopyCheck.Pin pin = LocalDepot.pin(context);
         try {
-            String id = new JSONObject(StageDef.readAsset(context, "depot.json")).optString("manifest");
-            return id.isEmpty() ? 0 : Long.parseUnsignedLong(id);
-        } catch (IOException | JSONException | NumberFormatException error) {
+            return pin == null || pin.manifest.isEmpty() ? 0 : Long.parseUnsignedLong(pin.manifest);
+        } catch (NumberFormatException error) {
             return 0;
         }
     }
@@ -111,6 +111,8 @@ final class RealSteamSource implements SteamSource {
             }
             signIn = new SteamSignIn(backend, vault, log);
             signIn.manifest = supportedManifest();
+            // The game folder holds only the game copy: what the new version does not list goes.
+            signIn.prune = true;
         }
         return signIn;
     }
@@ -241,6 +243,7 @@ final class RealSteamSource implements SteamSource {
             Shared.markGameOwn(context);
         }
         long free = new StatFs(dest.getPath()).getAvailableBytes();
+        steam().manifest = supportedManifest();
         SteamSignIn.Downloaded done = steam().download(dest, free, listener);
         remember(done.owned);
         long fetched = 0;
@@ -251,9 +254,11 @@ final class RealSteamSource implements SteamSource {
             kept += one.bytesKept;
             retries += one.chunkRetries;
         }
+        String pruned = done.pruned == null ? "" : ", " + done.pruned.files + " files of an earlier version deleted ("
+                + DepotDownload.mib(done.pruned.bytes) + " MB)";
         return done.depots.size() + " depot(s), " + DepotDownload.mib(done.bytes) + " MB in all, "
                 + DepotDownload.mib(fetched) + " MB fetched now, " + DepotDownload.mib(kept) + " MB kept from before, "
-                + retries + " retries";
+                + retries + " retries" + pruned;
     }
 
     /**

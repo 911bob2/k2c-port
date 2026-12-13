@@ -98,9 +98,40 @@ class BuildsCarryTheVersions(unittest.TestCase):
         self.assertEqual(len(problems), 2)                     # patch and version code
         problems, _ = version.check_shell_record(dict(record, protocol=version.PROTOCOL_VERSION + 1), "2.5.0", "0.1.0")
         self.assertIn("co-op protocol", problems[0])
+        # A copy of another game version than the shell's stops the build, with both versions and
+        # what to do; only the player's word (use anyway) makes it a warning.
         problems, notes = version.check_shell_record(record, "2.5.1", "0.1.0")
+        self.assertEqual(notes, [])
+        self.assertEqual(problems, ["This game copy is version 2.5.1; these parts are for 2.5.0. Download version "
+                                    "2.5.0, or build with the copy anyway (the game may not work, and co-op players "
+                                    "with 2.5.0 will refuse it)."])
+        problems, notes = version.check_shell_record(record, "2.5.1", "0.1.0", use_anyway=True)
         self.assertEqual(problems, [])
-        self.assertIn("2.5.1", notes[0])
+        self.assertTrue(notes[0].startswith("warning: this game copy is version 2.5.1; these parts are for 2.5.0."))
+        # A copy whose version is unknown is another version too, and so are parts that name none.
+        for unknown in (None, "", "unknown"):
+            problems, _ = version.check_shell_record(record, unknown, "0.1.0")
+            self.assertIn("The version of this game copy is unknown; these parts are for 2.5.0.", problems[0])
+        problems, _ = version.check_shell_record(version.shell_record(None, "0.1.0"), "2.5.0", "0.1.0")
+        self.assertIn("these parts do not name the game version", problems[0])
+        # Without a copy (a patch bundle being made) only the patch, the code and the protocol count.
+        self.assertEqual(version.check_shell_record(record, None, "0.1.0", copy=False), ([], []))
+        problems, _ = version.check_shell_record(record, None, "0.1.1", copy=False)
+        self.assertEqual(len(problems), 2)
+        # Another patch is never bypassed by the player's word on the copy.
+        problems, _ = version.check_shell_record(record, "2.5.0", "0.1.1", use_anyway=True)
+        self.assertEqual(len(problems), 2)
+
+    def test_the_copy_check_alone(self):
+        self.assertEqual(version.check_copy_version("2.5.3", "2.5.3"), ([], []))
+        self.assertIsNone(version.copy_mismatch("2.5.3", "2.5.3"))
+        problems, notes = version.check_copy_version("2.5.0", "2.5.3")
+        self.assertEqual((len(problems), notes), (1, []))
+        self.assertIn("This game copy is version 2.5.0; these parts are for 2.5.3. Download version 2.5.3", problems[0])
+        problems, notes = version.check_copy_version("2.5.0", "2.5.3", use_anyway=True)
+        self.assertEqual(problems, [])
+        self.assertEqual(notes, [version.copy_warning("2.5.0", "2.5.3")])
+        self.assertIn("co-op players with 2.5.3 will refuse it", notes[0])
 
     def test_the_patch_stage_gives_the_stamp_tool_every_value(self):
         from k2c import phonebuild
@@ -123,7 +154,8 @@ class BuildsCarryTheVersions(unittest.TestCase):
             logs = []
             build = types.SimpleNamespace(config=config, data=data, tool=lambda name: tool, say=logs.append,
                                           editor=types.SimpleNamespace(android_engine_assemblies=root / "engine"),
-                                          log=lambda name: root / name, plain_env=lambda: {})
+                                          log=lambda name: root / name, plain_env=lambda: {},
+                                          copy_check=lambda: "ok")
             seen = []
 
             def run_tool(command, log, what, env, cwd=None):
@@ -149,6 +181,7 @@ class BuildsCarryTheVersions(unittest.TestCase):
             summary = json.loads((config.work / "patched.json").read_text(encoding="utf-8"))
             self.assertEqual((summary["patch_version"], summary["protocol"], summary["release_url"]),
                              (version.PATCH_VERSION, version.PROTOCOL_VERSION, "https://example.org/release.json"))
+            self.assertEqual(summary["copy_check"], "ok")
 
     def test_the_build_settings_take_a_release_address_and_never_a_key(self):
         from k2c import phonebuild
@@ -173,9 +206,20 @@ class BuildsCarryTheVersions(unittest.TestCase):
             (parts / version.SHELL_RECORD).write_text(json.dumps(version.shell_record("2.5.0")), encoding="utf-8")
             self.assertEqual(phonebuild.shell_versions(parts, "2.5.0", said.append),
                              {"version_name": f"2.5.0-{version.PATCH_VERSION}", "version_code": version.version_code()})
-            (parts / version.SHELL_RECORD).write_text(json.dumps(version.shell_record("2.5.0", "9.9.9")), encoding="utf-8")
+            # A copy of another game version: stopped, unless the player chose to use it anyway.
+            with self.assertRaises(ToolError) as caught:
+                phonebuild.shell_versions(parts, "2.4.9", said.append)
+            self.assertIn("This game copy is version 2.4.9; these parts are for 2.5.0.", str(caught.exception))
             with self.assertRaises(ToolError):
-                phonebuild.shell_versions(parts, "2.5.0", said.append)
+                phonebuild.shell_versions(parts, None, said.append)
+            said.clear()
+            self.assertEqual(phonebuild.shell_versions(parts, "2.4.9", said.append, use_anyway=True)["version_name"],
+                             f"2.5.0-{version.PATCH_VERSION}")
+            self.assertTrue(any(line.startswith("package: warning: this game copy is version 2.4.9") for line in said))
+            (parts / version.SHELL_RECORD).write_text(json.dumps(version.shell_record("2.5.0", "9.9.9")), encoding="utf-8")
+            with self.assertRaises(ToolError) as caught:
+                phonebuild.shell_versions(parts, "2.5.0", said.append, use_anyway=True)
+            self.assertIn("the parts do not belong to this patch", str(caught.exception))
 
     def test_parts_and_patch_bundles_carry_the_shells_record(self):
         from k2c import patchbundle, patcherbundle

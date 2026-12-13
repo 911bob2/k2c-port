@@ -36,6 +36,8 @@ import java.util.Map;
  */
 final class Pipeline {
     static final int SAVE_EVERY_ITEMS = 25;
+    /** In the results folder: whether the last build was made from a copy that did not pass the check ({@code use_anyway}). */
+    static final String COPY_NOTE = "k2c-copy.json";
     static final long SAVE_EVERY_MS = 5000;
     static final String LAUNCHER = "libk2crun.so";
     /** The game folder holds files of an earlier install that this one cannot read (Shared.hidden). */
@@ -358,7 +360,12 @@ final class Pipeline {
             return 0;
         }
         if ("source".equals(name)) {
-            return runSource(def, log);
+            try {
+                return runSource(def, log);
+            } catch (DepotDownload.Cancelled stopped) {
+                log.write("the check of the game copy was stopped\n");
+                return 130;
+            }
         }
         if ("tools".equals(name)) {
             return runTools(def, log);
@@ -577,6 +584,20 @@ final class Pipeline {
     private void publishResults() {
         File log = new File(logDir, "results.log");
         try (Writer out = new OutputStreamWriter(new FileOutputStream(log, true), StandardCharsets.UTF_8)) {
+            if (halfDone("android") || halfDone("web")) {
+                // For the result screen: whether this build was made from a copy that did not pass the check.
+                boolean anyway = LocalDepot.usedAnyway(context);
+                File copy = LocalDepot.find(context);
+                try (Writer note = new OutputStreamWriter(new FileOutputStream(new File(outDir, COPY_NOTE)), StandardCharsets.UTF_8)) {
+                    note.write(new org.json.JSONObject().put("use_anyway", anyway)
+                            .put("copy_version", anyway && copy != null ? CopyCheck.anywayVersion(copy) : "").toString());
+                } catch (org.json.JSONException impossible) {
+                    throw new IOException(impossible);
+                }
+                if (anyway) {
+                    out.write("WARNING: this build was made from a game copy that did not pass the check (the player's choice)\n");
+                }
+            }
             File apk = Runs.builtApk(context);
             if (apk.isFile() && halfDone("android")) {
                 out.write("the APK is " + Shared.publish(context, apk, Shared.apkName(builtVersion()), null, out) + "\n");
@@ -638,30 +659,100 @@ final class Pipeline {
         }
     }
 
+    /** The source stage's exit code when the game copy on the device is not the pinned version (the screens offer delete or use anyway). */
+    static final int EXIT_COPY = 7;
+    /** The source stage's exit code when the app carries no list of the game's files. */
+    static final int EXIT_NO_LIST = 8;
+
     /**
-     * The game copy: one that is on the device already is taken as it is; otherwise the macOS
-     * depot is downloaded from Steam with the kept sign-in, into the app's private storage.
-     * A download that was interrupted goes on where it stopped (pieces that are there and
-     * correct are not fetched again).
+     * The game copy, checked against the pin (depot.json, {@link CopyCheck}):
+     * <ul>
+     * <li>A copy on the device whose record of an earlier check still holds is taken as it is.</li>
+     * <li>On the Steam route (Steam chosen and signed in, or no copy at all and signed in), a copy
+     *     in the download folder is checked in full; if it does not pass, the pinned manifest is
+     *     downloaded over it (only what differs is fetched; files it does not list are deleted),
+     *     and the result is checked in full.</li>
+     * <li>Otherwise every copy is checked in full; the first that passes is taken. A copy the
+     *     player chose to use anyway is taken with a warning. If none passes, the stage stops with
+     *     {@link #EXIT_COPY} and a reason that names the copy's version and what differs.</li>
+     * </ul>
+     * A download that was interrupted goes on where it stopped.
      */
     private int runSource(final StageDef def, Writer log) throws IOException {
-        File local = LocalDepot.find(context);
-        if (local != null) {
-            log.write("using the game copy in " + local.getPath() + "\n");
-            progress(def.id, 1, 1, "found on this device");
-            return 0;
+        CopyCheck.Pin pin = LocalDepot.pin(context);
+        if (pin == null) {
+            reason = "This patcher has no list of the game's files to check a copy against. Install the patcher again.";
+            log.write(reason + "\n");
+            return EXIT_NO_LIST;
+        }
+        log.write("the copy must be game version " + pin.gameVersion + " (Steam manifest " + pin.manifest + "): "
+                + pin.files.size() + " files, " + DepotDownload.mib(pin.bytes) + " MB, list " + pin.hash + "\n");
+        List<File> copies = LocalDepot.copies(context);
+        for (File copy : copies) {
+            if (CopyCheck.recorded(copy, pin)) {
+                log.write("using the game copy in " + copy.getPath() + ": it passed the check before and no listed file has changed since\n");
+                progress(def.id, 1, 1, "found on this device");
+                return 0;
+            }
+        }
+        RealSteamSource steam = RealSteamSource.get(context);
+        boolean signedIn = steam.signedIn();
+        boolean fromSteam = signedIn && ("steam".equals(state.source) || copies.isEmpty());
+        if (!fromSteam) {
+            for (File copy : copies) {
+                if (CopyCheck.anyway(copy, pin)) {
+                    String version = CopyCheck.anywayVersion(copy);
+                    log.write("WARNING: the game copy in " + copy.getPath() + " did not pass the check"
+                            + (version.isEmpty() ? "" : " (it is version " + version + ")") + "; it is used because the player chose "
+                            + "to build with it anyway. The build may fail, the game may not work, and co-op players with version "
+                            + pin.gameVersion + " will refuse it.\n");
+                    progress(def.id, 1, 1, "found on this device, not checked");
+                    return 0;
+                }
+            }
+            CopyCheck.Result first = null;
+            File firstCopy = null;
+            for (File copy : copies) {
+                CopyCheck.Result result = checkCopy(def, copy, pin, log);
+                if (result.matches) {
+                    return 0;
+                }
+                if (first == null) {
+                    first = result;
+                    firstCopy = copy;
+                }
+            }
+            if (first != null) {
+                reason = CopyCheck.mismatch(first, pin);
+                log.write("the game copy in " + firstCopy.getPath() + " is not the one this patcher builds: " + reason + "\n");
+                listFiles(log, first);
+                log.write("Delete it and bring or download version " + pin.gameVersion + ", or build with it anyway.\n");
+                return EXIT_COPY;
+            }
+            if (Shared.hidden(context)) {
+                reason = HIDDEN;
+                log.write(reason + "\n");
+                return 6;
+            }
+            log.write("There is no game copy on this device and no Steam sign-in. Go back and sign in to Steam, "
+                    + "or put a game copy into " + LocalDepot.whereToPut(context) + ".\n");
+            reason = "There is no game copy on this device and no Steam sign-in. Go back to step 2.";
+            return 3;
         }
         if (Shared.hidden(context)) {
             reason = HIDDEN;
             log.write(reason + "\n");
             return 6;
         }
-        RealSteamSource steam = RealSteamSource.get(context);
-        if (!steam.signedIn()) {
-            log.write("There is no game copy on this device and no Steam sign-in. Go back and sign in to Steam, "
-                    + "or put a game copy into " + LocalDepot.whereToPut(context) + ".\n");
-            reason = "There is no game copy on this device and no Steam sign-in. Go back to step 2.";
-            return 3;
+        File dest = RealSteamSource.depotFolder(context);
+        if (new File(dest, LocalDepot.MARKER).isFile()) {
+            CopyCheck.Result before = checkCopy(def, dest, pin, log);
+            if (before.matches) {
+                return 0;
+            }
+            log.write("the game copy in " + dest.getPath() + " is not the one this patcher builds: " + CopyCheck.mismatch(before, pin)
+                    + " Version " + pin.gameVersion + " is downloaded over it; files that are right are kept.\n");
+            CopyCheck.forgetAnyway(dest);
         }
         progress(def.id, 0, 0, "asking Steam for the list of files");
         try {
@@ -677,9 +768,20 @@ final class Pipeline {
                 }
             });
             log.write(summary + "\n");
-            if (LocalDepot.find(context) == null) {
+            if (!new File(dest, LocalDepot.MARKER).isFile()) {
                 log.write("the download finished, but the game's files are not what a macOS copy holds\n");
                 reason = "The download finished, but the files are not the Mac version of the game.";
+                return 4;
+            }
+            CopyCheck.Result after = checkCopy(def, dest, pin, log);
+            if (!after.matches) {
+                listFiles(log, after);
+                // The download's record trusts Steam's SHA-1 of each file; a file the pin's SHA-256
+                // refuses is deleted so that the next download really fetches it.
+                int deleted = CopyCheck.deleteDiffering(dest, after);
+                log.write(deleted + " of the " + after.differ.size() + " files that differ were deleted\n");
+                reason = CopyCheck.afterDownload(after, pin, deleted);
+                log.write(reason + "\n");
                 return 4;
             }
             return 0;
@@ -708,6 +810,46 @@ final class Pipeline {
             why = Character.toUpperCase(why.charAt(0)) + why.substring(1) + (why.endsWith(".") ? "" : ".");
             reason = why + " What was fetched is kept; Retry goes on from there.";
             return 1;
+        }
+    }
+
+    /** The full check of one copy, with "checking the game files, N of M" on the screen. Throws Cancelled when the run is stopped. */
+    private CopyCheck.Result checkCopy(final StageDef def, File copy, CopyCheck.Pin pin, Writer log) throws IOException {
+        log.write("checking every listed file of the game copy in " + copy.getPath() + " (SHA-256)\n");
+        long started = SystemClock.elapsedRealtime();
+        CopyCheck.Result result = CopyCheck.check(copy, pin, new CopyCheck.Progress() {
+            @Override
+            public void at(int files, int totalFiles, long bytes, long totalBytes) throws IOException {
+                if (cancelled) {
+                    throw new DepotDownload.Cancelled();
+                }
+                Pipeline.this.progress(def.id, files, Math.max(1, totalFiles), "checking the game files");
+            }
+        });
+        log.write(String.format(java.util.Locale.ROOT, "checked %d files in %.1f s: %s\n", result.hashed,
+                (SystemClock.elapsedRealtime() - started) / 1000.0,
+                result.matches ? "all match version " + pin.gameVersion + (result.recordError.isEmpty()
+                        ? "; the record of the check is written"
+                        : "; the record of the check could not be written (" + result.recordError + "), so the next run checks it again")
+                        : CopyCheck.counts(result.differ.size(), result.missing.size())
+                        + (result.version.isEmpty() ? " Its version cannot be told." : " It is version " + result.version + ".")));
+        return result;
+    }
+
+    private static void listFiles(Writer log, CopyCheck.Result result) throws IOException {
+        int shown = 0;
+        for (String path : result.differ) {
+            if (shown++ < 40) {
+                log.write("  differs: " + path + "\n");
+            }
+        }
+        for (String path : result.missing) {
+            if (shown++ < 40) {
+                log.write("  missing: " + path + "\n");
+            }
+        }
+        if (shown > 40) {
+            log.write("  and " + (shown - 40) + " more\n");
         }
     }
 

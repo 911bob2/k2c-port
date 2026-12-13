@@ -81,10 +81,79 @@ version). Progress: "Checking files, 812 of 1,240".
   Crowns." No bypass; Choose again.
 - Some differ or are missing: "N files differ from version VERSION and M are missing. The build may
   fail, or the game may not work." with a "Show files" list, **Choose again** and **Use anyway**.
-  Use anyway asks once more: "Build with files that did not pass the check?" and then goes on. The
-  result screen and the log say that the check was bypassed.
+  Use anyway asks once more: "Build with files that did not pass the check?" (the build may fail,
+  the game may not work, co-op players with the supported version will refuse it) and then goes
+  on. The player's word is kept for that copy only (below). The result screen and the log say
+  that the game was built from a copy that did not pass the check.
 
-The same check runs on files downloaded through the sign-in route (there it should always pass).
+A copy that matched here gets the record of the check at once (every file was hashed as it was
+copied), so step 3 does not hash it again.
+
+### The copy must be the supported version (patcher 0.2.1)
+
+A build is made only from a copy whose every listed file (`depot.json`: the game version, Steam's
+manifest id, each file's name, size and SHA-256) is there with that size and that SHA-256. The
+check is `CopyCheck.java`; the source stage of step 3 runs it:
+
+- **Once in full, then from its record.** The full check hashes every listed file ("Checking"
+  on the game row, "checking the game files 120 / 211"). When all match it writes
+  `.k2c-checked.json` into the copy's folder: the list's hash and each listed file's size and
+  time. A later run takes the record without hashing as long as it was made for the same list and
+  no listed file changed size or time; any difference, or a new patcher with another list, means
+  the full check again. Where the copy's folder does not take the record, it goes to the app's
+  own storage (`files/copy-checks/<SHA-256 of the copy's path>.json`); where neither takes it, the
+  copy still passes, the log says why the record was not written, and the next run checks in
+  full again. A check that does not pass deletes both records and leaves
+  `.k2c-check-failed.json` in the copy's folder: the list's hash, the copy's identity, the version
+  read from it and how many files differ and are missing. That note is what lets the screens offer
+  to delete the copy (below); a pass deletes it.
+- **Sign-in route** (Steam chosen and signed in): a copy that does not pass is brought to the
+  supported version in place: the supported manifest is downloaded over it (files that are right
+  are kept, only what differs is fetched, files the new version does not list are deleted), then
+  the full check runs on the result. If that check fails, the files that differ are deleted, so
+  that **Retry** downloads them again (the download's own record trusts Steam's SHA-1 and would
+  keep them): "The files that differ were deleted; Retry downloads them again." Files that are
+  missing after a complete download are not in Steam's list for that version, and files that
+  could not be deleted stay; then the reason says that Retry cannot fetch them or keeps them, and
+  to share the log.
+- **Own copy, or no sign-in**: a copy that does not pass stops step 3 (and a build) with a reason
+  such as "The game copy on this phone is version 2.5.0; this patcher builds 2.5.3. 412 files
+  differ and 3 are missing." The version is read from the copy's files (the constant in its
+  assembly, else Info.plist); when it cannot be told the line says "another version". Under it:
+  - **Delete the old copy (2.9 GB)**, asked once ("Delete the old copy?", "The game files that are
+    not version 2.5.3 are deleted (2.9 GB). Then bring or download version 2.5.3 in step 2."):
+    every copy known to be of another version is deleted (`CopyCheck.knownWrong`: its full check
+    failed, the player chose to use it anyway, or the constant in its assembly names another
+    version), and step 2 opens to bring or download the supported version. A copy that passed or
+    was never checked stays, and nothing is deleted while a run is going (`Engine.deleteWrongCopies`
+    refuses). The button is shown only when there is such a copy; its size is theirs.
+  - **Build with it anyway**, behind a warning: "Build with a copy that did not pass the check?
+    The build may fail, or the game may not work. Co-op players with version 2.5.3 will refuse to
+    play with it." Yes keeps the player's word in `.k2c-use-anyway.json` in the copy's folder,
+    tied to that copy (its folder, and the size and time of its marker file and Info.plist) and to
+    the list. Another copy, or another list, needs a new yes; deleting the copy forgets it. The
+    build's settings then say `"use_anyway": true` (else false), the source stage logs a warning
+    line, and the result screen says the game was built from a copy that did not pass the check.
+  The primary button is "Back to step 2"; Retry would stop the same way.
+- **Step 2 shows the copy as it is**: "Kingdom Two Crowns 2.5.3 is already on this device. All
+  files match." only for a checked copy. A copy of another version says so ("The game copy on this
+  device is version 2.5.0; this patcher builds 2.5.3. Delete it, then bring version 2.5.3."), a
+  copy whose check failed without a known version says "The game copy on this device did not pass
+  the check for version 2.5.3. Delete it, then bring version 2.5.3.", and a copy used anyway says
+  so; these three with **Delete it (SIZE)**. A copy not checked yet is only that: "A game copy is
+  on this device. It has not been checked yet: the check runs in step 3.", with no delete (it may
+  be the right one). The version shown is the pin's for a checked copy, the failed check's or the
+  player's word's when there is one, else the assembly's constant; Info.plist is not asked here.
+- **Update and step 5** go to step 3 while the copy has neither a valid record nor the player's
+  word (`Engine.downloadsReady`, which reads only the record).
+- **More than one copy** (an old one in one place, a good one in another): the one that passed the
+  check is used wherever it is (else one used by the player's word, else the first found). The
+  others are listed on the Storage page as "Other game copies", and can be deleted there, only
+  once the copy in use is known: it passed the check or the player chose it anyway
+  (`CopyCheck.otherPlaces`). Before that the first copy found is only a guess and another may be
+  the good one, so the Storage page lists all copies together as the game files, names a folder
+  only when just one holds files (else "In more than one folder of this app"), and offers no
+  "Other game copies".
 
 ### DLC on this route
 
@@ -119,7 +188,9 @@ Build tools are inside the app; there is no row for them unless a later version 
 toolchain (then it is a third row here).
 
 Each row has its own bar, done/total in MB, and a state: waiting, downloading, checking, done,
-failed with Retry. "Wi-Fi recommended" when the connection is metered.
+failed with Retry. "Wi-Fi recommended" when the connection is metered. The game row checks the copy
+against the supported version before it is Done (see "The copy must be the supported version");
+a copy of another version stops it with **Delete the old copy** and **Build with it anyway**.
 
 ## Step 4: Server
 

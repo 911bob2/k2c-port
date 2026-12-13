@@ -154,9 +154,14 @@ python -m k2c.phoneweb stage patch --config config.json     # then link-managed 
 The configuration names Unity's parts (`unity`, `webgl`), ours (`parts`), the game copy (`depot`),
 `dlc`, `relay`, `bundle`, `work`, `out`, the programs (`tools`: `dotnet`, `llvm`, `python`, `node`,
 `binaryen`, `fileheap`, `library_path`, `icall_writer`), and `jobs`, `memory_mb`, `low_memory`,
-`generics`, `link_opt` (`O1`), `optimize` (`roundtrip`), `astc`, `keep_intermediates`. Inside the
-app `phoneweb` works it out from the app's `phonebuild.json` (`from_app`). Unit tests:
-`tests/unit/test_phoneweb.py`.
+`generics`, `link_opt` (`O1`), `optimize` (`roundtrip`), `astc`, `keep_intermediates`, `use_anyway`.
+Inside the app `phoneweb` works it out from the app's `phonebuild.json` (`from_app`).
+
+Before any stage works, the copy's game version must equal the one the parts were made for
+(`parts/shell.json`), as in the APK build ([phone-patcher-build.md](phone-patcher-build.md), "The
+copy's version"): another or an unknown version stops the stage, unless `use_anyway` is true (the
+player chose to build with that copy), which writes a warning and `"copy_check": "bypassed"` into
+`patched.json` and `site.json`. Unit tests: `tests/unit/test_phoneweb.py`.
 
 ## Not proven
 

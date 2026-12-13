@@ -271,8 +271,10 @@ fun ResultScreen(model: PatcherModel) {
                 Link("Free space", "button_free_space", icon = IconFolder) { model.go(PatcherModel.STORAGE) }
             }
         }
-        if (model.choices.checkBypassed && model.choices.source == "local") {
-            Notice("The game files did not pass the check and were used anyway.", Tone.WARN, tag = "result_bypassed")
+        if (record.builtAnyway && (record.hasApk || record.hasBundle)) {
+            val from = if (record.builtAnywayFrom.isNotEmpty()) " (version ${record.builtAnywayFrom})" else ""
+            Notice("This game was built from a game copy$from that did not pass the check. It may not work, and co-op players " +
+                "with version ${BuildConfig.GAME_VERSION} will refuse it.", Tone.WARN, tag = "result_bypassed")
         }
         if (status.isNotEmpty()) {
             val bad = status.contains("could not") || status.contains("not allowed") || status.contains("failed") ||
@@ -448,8 +450,12 @@ fun AdvancedScreen(model: PatcherModel) {
             }
             if (model.patchVersion != BuildConfig.PATCH_VERSION) {
                 Outlined("Remove downloaded patch", "button_remove_patch", icon = IconTrash) {
-                    PatchBundle.remove(context)
-                    model.refreshRecord()
+                    if (Engine.runLive()) {
+                        note = "A build is running. Remove the patch when it has finished."
+                    } else {
+                        PatchBundle.remove(context)
+                        model.refreshRecord()
+                    }
                 }
             }
         }

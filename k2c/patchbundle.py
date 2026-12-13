@@ -449,7 +449,7 @@ def check_parts(files: dict[str, bytes], patch_version: str) -> None:
                              "(python -m k2c.patcherbundle parts)")
         return
     try:
-        problems, _ = version.check_shell_record(json.loads(record), None, patch_version)
+        problems, _ = version.check_shell_record(json.loads(record), None, patch_version, copy=False)
     except ValueError as error:
         raise PatchError(f"parts/{version.SHELL_RECORD} is not JSON: {error}") from error
     if problems:

@@ -357,6 +357,8 @@ private fun Building(model: PatcherModel, run: RunView) {
             Notice(why, Tone.ERROR, tag = "error_text", title = if (what.isEmpty()) "The build stopped" else "Stopped at: $what",
                 actions = { LogLinks(model) { logNote = it } })
             if (logNote.isNotEmpty()) Body(logNote, tag = "status_line", dim = true, small = true)
+            // The copy on the device is not the version this patcher builds: delete it, or build with it anyway.
+            if (copyMismatch(run)) OldCopyActions(model)
         }
         if (paused) {
             Notice("The app was closed while it built. Resume goes on from where it stopped.", Tone.NEUTRAL,

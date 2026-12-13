@@ -92,6 +92,10 @@ class Manifest(unittest.TestCase):
     def test_the_protocol_version_is_the_mods(self):
         source = (layout.MOD / "K2C.Mod" / "Net" / "Session.cs").read_text(encoding="utf-8")
         self.assertEqual(patchbundle.mod_protocol(), int(re.search(r"ModNetVersion = (\d+);", source).group(1)))
+        # The phone patcher refuses a downloaded patch with a lower protocol than its own (PatchOverlay).
+        overlay = (layout.ANDROID_PATCHER / "app" / "src" / "main" / "java" / "org" / "k2c" / "patcher"
+                   / "PatchOverlay.java").read_text(encoding="utf-8")
+        self.assertIn(f"static final int PROTOCOL = {patchbundle.mod_protocol()};", overlay)
 
 
 @unittest.skipUnless(crypto(), "the Python package 'cryptography' is not installed")

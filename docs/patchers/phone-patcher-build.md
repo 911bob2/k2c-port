@@ -26,8 +26,39 @@ these stages and is the app's work.
 | `shaders` | translates the shader programs (and compiles them to SPIR-V for Vulkan) | Python, glslang | |
 | `data` | converts the game data for the Android player | Python | `link-native`, `shaders` |
 | `java` | compiles Unity's activity, merges it with Unity's classes and the port's own dex | Eclipse compiler, d8 | |
-| `package` | checks `parts/shell.json` (the version name `GAME-PATCH` and the version code linked into `shell.apk`) against the build's patch version and protocol, then writes the unsigned APK | Python (`k2c.zipwriter`) | `data`, `java`, `link-native` |
-| `sign` | makes the signing key when there is none, signs (schemes v2 and v3), checks alignment and signature, writes the build report | apksigner, KeyGenEnv | `package` |
+| `package` | checks `parts/shell.json` (the version name `GAME-PATCH` and the version code linked into `shell.apk`) against the build's patch version and protocol, and the game version it names against the copy's once more ("The copy's version" below), then writes the unsigned APK | Python (`k2c.zipwriter`) | `data`, `java`, `link-native` |
+| `sign` | makes the signing key when there is none, signs (schemes v2 and v3), checks alignment and signature, writes the build report (with `copy_check`: `ok`, or `bypassed` for a copy of another game version built with `use_anyway`) | apksigner, KeyGenEnv | `package` |
+
+Before any stage's work (after "already done" and the order check), the stage compares the copy's
+game version with the parts' ("The copy's version" below); a copy of another version stops there.
+
+## The copy's version
+
+The parts are made for one game version: the one `parts/shell.json` names (`game_version`;
+`phonebuild.parts_game_version`, which also refuses parts whose list of expected files,
+`game-<version>.json` on the PC, names other versions only). The copy's version is the one
+`game_version(find_data(depot))` reads. Every stage that runs compares the two
+(`Build.copy_check`, `version.check_copy_version`) before its work, so a wrong copy stops in
+`patch`, seconds into the build, not after 10 to 40 minutes of compiling at `package`; `package`
+checks it again through the shell's record (`shell_versions`, `version.check_shell_record`).
+
+- Another version, or one that is not known on either side, is an error that names both and what to
+  do: "This game copy is version 2.5.0; these parts are for 2.5.3. Download version 2.5.3, or build
+  with the copy anyway (the game may not work, and co-op players with 2.5.3 will refuse it)."
+- With `"use_anyway": true` in the configuration the build goes on, and the log says "warning: this
+  game copy is version 2.5.0; these parts are for 2.5.3. Building with it anyway, as asked: the game
+  may not work, and co-op players with 2.5.3 will refuse it." `patched.json` and the build report
+  say `"copy_check": "bypassed"`. The app is still named for the parts' version (`GAME-PATCH` of
+  the shell), which is why co-op peers with that version refuse a game built this way.
+- A shell of another patch, version code or protocol is never bypassed: the parts and the build's
+  Python would not be one patch.
+
+The browser build's stages (`k2c/phoneweb.py`) follow the same rule whenever a `depot` is given
+(the same `use_anyway` key, the same `parts/shell.json`; `patched.json` and `site.json` carry
+`copy_check`). Before patch 0.2.1 a copy of another version was only a note at `package`: an app
+that kept a 2.5.0 copy after an update to 0.2.0 would have built it and named it 2.5.3-0.2.0.
+Tests: `tests/unit/test_phonebuild.py` (`CopyVersionTests`), `tests/unit/test_phoneweb.py`,
+`tests/unit/test_versions.py`.
 
 ## The contract with the app
 
@@ -69,7 +100,7 @@ One JSON object. Nothing is searched for: every input is named.
 
 | Key | Meaning |
 |---|---|
-| `depot` | the game's macOS build: the folder that holds `<name>.app/Contents/Resources/Data` (or that `Data` folder itself). The game version is read from the app's `Info.plist` |
+| `depot` | the game's macOS build: the folder that holds `<name>.app/Contents/Resources/Data` (or that `Data` folder itself). The game version is read from the game's assembly, else from the app's `Info.plist` (`k2c.gameversion`), and must be the parts' ("The copy's version" above) |
 | `unity` | Unity's parts with the sub-paths of the editor's `Data` folder: `il2cpp/` (all of it but `build/deploy/bee_backend`), `MonoBleedingEdge/lib/mono/unityaot-linux/`, and under `PlaybackEngines/AndroidPlayer/`: `Variations/il2cpp/Managed/`, `Tools/AndroidNativeLink.xml`, `Variations/il2cpp/Release/StaticLibs/<abi>/baselib.a`, `.../Libs/<abi>/libunity.so` and `libmain.so`, `.../Classes/classes.jar`, `Source/com/unity3d/player/UnityPlayerActivity.java`, `Data/Resources/unity default resources`. 168 MiB |
 | `tools.dotnet` | `runtime/` and `host/`: Microsoft's `linux-bionic` .NET runtime pack and host pack, unpacked. (A folder that already is a finished layout, with `il2cpp.dll` in it, is used as it is.) |
 | `tools.clang` | a clang that runs on this device: `bin/clang++`, `bin/ld.lld`, `lib/` (its shared libraries, and a real OpenSSL for Unity's tools), `lib/clang/<version>/include` |
@@ -80,7 +111,7 @@ One JSON object. Nothing is searched for: every input is named.
 | `tools.java_vm` | the words that start a Java program. Default `["dalvikvm"]` |
 | `tools.phonepatch` | the patch tool's folder. Default `phonepatch/` inside `tools.dotnet` |
 | `tools.glslang` | a `glslangValidator` for this device; needed for `"graphics": "vulkan"` |
-| `parts` | what the patcher ships: `mod/K2C.Mod.dll` (prebuilt), `mod/plan.json`, `mod/plan.d/*.json`, `java/own.dex`, `shell.apk` (manifest and resources, linked with the version name `GAME-PATCH` and the patch's version code) and `shell.json` (what was linked into it; `k2c/version.py` `shell_record`), `apk/` (files that go into the APK under the same names: the licence notices), `lib/<abi>/libk2c_rtc.so` (optional) |
+| `parts` | what the patcher ships: `mod/K2C.Mod.dll` (prebuilt), `mod/plan.json`, `mod/plan.d/*.json`, `java/own.dex`, `shell.apk` (manifest and resources, linked with the version name `GAME-PATCH` and the patch's version code) and `shell.json` (what was linked into it, with the game version the parts are for; `k2c/version.py` `shell_record`), `apk/` (files that go into the APK under the same names: the licence notices), `lib/<abi>/libk2c_rtc.so` (optional) |
 | `work`, `out` | folder for intermediate files; folder for the APK and its report |
 | `abi` | `arm64-v8a` or `x86_64` |
 | `dlc` | owned DLC as Steam app IDs (from the user's Steam licences) |
@@ -93,6 +124,7 @@ One JSON object. Nothing is searched for: every input is named.
 | `key` | the signing key (PKCS#12). Made on first use. Its password comes from `K2C_KS_PASS`, else from the `.pass` file beside the key (made with it, owner-only) |
 | `graphics` | `vulkan` (default, with OpenGL ES 3 as the fallback) or `gles3` |
 | `keep_intermediates` | `false`: the generated C++ and the objects are deleted once the library is linked, and the converted data once the APK is packed. Default `true` |
+| `use_anyway` | `true` only when the player chose to build with a game copy that did not pass the check: a copy of another game version than the parts' then gives a warning instead of stopping the build ("The copy's version" above). Default `false`; anything but `true` or `false` is refused. The app writes it; the PC patcher writes it from `--use-anyway` or the window's "Use these files anyway" |
 
 ## What the phone does differently from the PC
 

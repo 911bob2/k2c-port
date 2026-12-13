@@ -29,6 +29,8 @@ data class PatchOffer(
     val minPatcher: String,
     val protocol: Int,
     val notes: String,
+    /** Which key signed the bundle (`bundle.key_id`: the SHA-256 of the public key's DER, hex), or "". */
+    val keyId: String = "",
 )
 
 /**
@@ -38,7 +40,8 @@ data class PatchOffer(
  * ```
  * {"patcher": {"version", "page", "min_version",
  *              "android": {"version", "file", "url", "bytes", "sha256", "min_version"}, "pc": {...}},
- *  "games": {"2.5.3": {"patch", "protocol", "min_patcher", "note", "bundle": {"url", "bytes", "sha256"}}}}
+ *  "games": {"2.5.3": {"patch", "protocol", "min_patcher", "note",
+ *                      "bundle": {"url", "bytes", "sha256", "signature", "key_id"}}}}
  * ```
  *
  * Unknown members are ignored. The patch offer comes from `games[<game version>]`, this app's
@@ -69,7 +72,7 @@ data class ReleaseInfo(
                     if (version.isEmpty() || bundle.optString("url").isEmpty()) continue
                     offers[game] = PatchOffer(game, version, bundle.optString("url"), bundle.optLong("bytes"),
                         bundle.optString("sha256"), bundle.optString("signature"), one.optString("min_patcher"),
-                        one.optInt("protocol"), one.optString("note"))
+                        one.optInt("protocol"), one.optString("note"), bundle.optString("key_id"))
                 }
             }
             val version = android?.optString("version").orEmpty().ifEmpty { if (android != null) patcher?.optString("version").orEmpty() else "" }
@@ -221,12 +224,25 @@ class ReleaseCheck(
  * it supports, the least patcher it needs, protocol version, notes, and the SHA-256 of every other
  * file in it), `parts/` and `k2c/`. It is signed as a whole (ECDSA P-256 with SHA-256, a detached
  * signature); this app holds the public key and uses no bundle whose signature does not verify.
+ *
+ * The download is pinned to the release file: its size and SHA-256 (`bundle.bytes`, `.sha256`,
+ * both required) are compared before anything is unpacked, and a `bundle.key_id` other than this
+ * app's key refuses it before any request. The bundle is then checked with the same rule that
+ * decides whether an unpacked one is used ([PatchOverlay.manifestProblem], [PatchOverlay.problem]):
+ * this app's game version, a newer patch than the one it carries, no newer patcher needed, the same
+ * co-op protocol. It is kept with its signature beside the unpacked files, so every process checks
+ * it again before its first build.
  */
 object PatchBundle {
     data class Manifest(val version: String, val games: List<String>, val minPatcher: String, val protocol: Int,
                         val notes: String, val files: Map<String, String>)
 
     class Refused(message: String) : Exception(message)
+
+    /** An HTTP answer other than 200 from [httpOpen]. */
+    class HttpFailed(val status: Int) : java.io.IOException("HTTP $status")
+
+    private val SHA256_HEX = Regex("[0-9a-fA-F]{64}")
 
     fun parseManifest(text: String): Manifest {
         val json = JSONObject(text)
@@ -238,17 +254,11 @@ object PatchBundle {
             json.optString("notes"), files)
     }
 
-    /** The patch this app builds with right now: the unpacked newer bundle's, else the one it carries. */
-    fun current(context: Context): String {
-        if (PatchOverlay.active(context)) {
-            try {
-                return parseManifest(File(PatchOverlay.dir(context), "patch.json").readText()).version
-            } catch (broken: Exception) {
-                // fall through to the carried one
-            }
-        }
-        return BuildConfig.PATCH_VERSION
-    }
+    /**
+     * The patch this app builds with right now: the unpacked newer bundle's when it passes the rule
+     * ([PatchOverlay.version], which removes one that does not), else the one it carries.
+     */
+    fun current(context: Context): String = PatchOverlay.version(context) ?: BuildConfig.PATCH_VERSION
 
     fun verify(file: File, signatureBase64: String, publicKeyBase64: String = BuildConfig.PATCH_KEY): Boolean {
         if (publicKeyBase64.isEmpty() || signatureBase64.isEmpty()) return false
@@ -270,6 +280,14 @@ object PatchBundle {
         }
     }
 
+    /** A key's id as the release file names it (`bundle.key_id`): the SHA-256 of its DER, hex; "" for no key. */
+    fun keyId(publicKeyBase64: String): String = try {
+        if (publicKeyBase64.isEmpty()) "" else MessageDigest.getInstance("SHA-256")
+            .digest(Base64.getMimeDecoder().decode(publicKeyBase64)).joinToString("") { "%02x".format(it) }
+    } catch (unreadable: IllegalArgumentException) {
+        ""
+    }
+
     private fun sha256(input: InputStream): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(1 shl 16)
@@ -282,129 +300,195 @@ object PatchBundle {
     }
 
     /**
-     * Check [bundle] (signature first, then every file against the manifest) and put it in place.
-     * Throws [Refused] with the reason when anything is wrong; nothing is changed then.
+     * Check [bundle] and put it in place. Throws [Refused] with the reason when anything is wrong;
+     * nothing is changed then. Refused while a build runs: the build reads the patch in place.
      */
-    fun install(context: Context, bundle: File, signatureBase64: String, patcherVersion: String = BuildConfig.VERSION_NAME,
-                publicKeyBase64: String = BuildConfig.PATCH_KEY): Manifest =
-        installInto(PatchOverlay.root(context), bundle, signatureBase64, patcherVersion, publicKeyBase64)
-
-    /** The same with the folder named: [root] holds `current` (the patch in use) and `new` (one being checked). */
-    fun installInto(root: File, bundle: File, signatureBase64: String, patcherVersion: String, publicKeyBase64: String): Manifest {
-        if (!verify(bundle, signatureBase64, publicKeyBase64)) throw Refused("The patch's signature does not verify.")
-        val fresh = File(root, "new")
-        fresh.deleteRecursively()
-        fresh.mkdirs()
-        var manifestText: String? = null
-        ZipInputStream(bundle.inputStream().buffered()).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                val name = entry.name.replace('\\', '/')
-                if (entry.isDirectory) continue
-                if (name.startsWith("/") || name.split('/').any { it == ".." || it == "." || it.isEmpty() }) {
-                    fresh.deleteRecursively()
-                    throw Refused("The patch holds a bad file name.")
-                }
-                if (name == "patch.json") {
-                    manifestText = zip.readBytes().toString(Charsets.UTF_8)
-                } else {
-                    val target = File(fresh, name)
-                    target.parentFile?.mkdirs()
-                    target.outputStream().use { out -> zip.copyTo(out) }
-                }
-            }
-        }
-        val manifest = try {
-            parseManifest(manifestText ?: throw Refused("The patch has no manifest."))
-        } catch (broken: org.json.JSONException) {
-            fresh.deleteRecursively()
-            throw Refused("The patch's manifest cannot be read.")
-        } catch (none: Refused) {
-            fresh.deleteRecursively()
-            throw none
-        }
-        if (manifest.minPatcher.isNotEmpty() && Versions.isNewer(manifest.minPatcher, patcherVersion)) {
-            fresh.deleteRecursively()
-            throw Refused("This patch needs patcher ${manifest.minPatcher} or newer.")
-        }
-        val found = fresh.walkTopDown().filter { it.isFile }.map { it.relativeTo(fresh).invariantSeparatorsPath }.toSet()
-        if (found != manifest.files.keys) {
-            fresh.deleteRecursively()
-            throw Refused("The patch's files are not the ones its manifest lists.")
-        }
-        for ((name, want) in manifest.files) {
-            if (File(fresh, name).inputStream().use { sha256(it) } != want) {
-                fresh.deleteRecursively()
-                throw Refused("A file of the patch is not what its manifest says.")
-            }
-        }
-        // The manifest is written last: PatchOverlay.active() looks for it.
-        val current = File(root, "current")
-        current.deleteRecursively()
-        if (!fresh.renameTo(current)) throw Refused("The patch could not be put in place.")
-        File(current, "patch.json").writeText(manifestText ?: "")
-        return manifest
+    fun install(context: Context, bundle: File, signatureBase64: String, expected: String? = null): Manifest {
+        if (Runs.live() != null) throw Refused(BUILD_RUNNING)
+        return installInto(PatchOverlay.root(context), bundle, signatureBase64, PatchOverlay.Accepts.app(), expected)
     }
 
-    /** Download an offered bundle, check its size and sum, verify and install it. Blocks. */
-    fun fetchAndInstall(context: Context, offer: PatchOffer, progress: (Long, Long) -> Unit = { _, _ -> }): Manifest {
-        val target = File(context.cacheDir, "patch-download.zip")
-        val connection = URL(offer.url).openConnection() as HttpURLConnection
+    private const val BUILD_RUNNING = "A build is running. Get the patch when it has finished."
+
+    /**
+     * The same with the folder named: [root] holds `current` (the patch in use), `new` (one being
+     * checked) and for a moment `old`. In order: the signature over the whole file with the key
+     * [accepts] holds, then the manifest against the rule (game version, newer patch, least patcher,
+     * protocol) and against the release file's patch version [expected], then every file against the
+     * manifest. The bundle and its signature are kept beside the files, the manifest written last.
+     */
+    fun installInto(root: File, bundle: File, signatureBase64: String, accepts: PatchOverlay.Accepts,
+                    expected: String? = null): Manifest {
+        if (!verify(bundle, signatureBase64, accepts.key)) throw Refused("The patch's signature does not verify.")
+        val fresh = File(root, "new")
+        Runs.delete(fresh)
+        fresh.mkdirs()
+        fun refuse(line: String): Nothing {
+            Runs.delete(fresh)
+            throw Refused(line)
+        }
+        var manifestBytes: ByteArray? = null
+        val seen = HashSet<String>()
         try {
-            connection.connectTimeout = 15000
-            connection.readTimeout = 30000
-            if (connection.responseCode != 200) throw Refused("The patch could not be downloaded (HTTP ${connection.responseCode}).")
-            var got = 0L
-            connection.inputStream.use { input ->
-                target.outputStream().use { out ->
-                    val buffer = ByteArray(1 shl 16)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        out.write(buffer, 0, count)
-                        got += count
-                        if (got > offer.size.coerceAtLeast(1) + (1 shl 20)) throw Refused("The patch is larger than the release file says.")
-                        progress(got, offer.size)
+            ZipInputStream(bundle.inputStream().buffered()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val name = entry.name.replace('\\', '/')
+                    if (entry.isDirectory) continue
+                    if (!PatchOverlay.safeName(name)) refuse("The patch holds a bad file name.")
+                    if (!seen.add(name)) refuse("The patch's files are not the ones its manifest lists.")
+                    if (name == PatchOverlay.MANIFEST) {
+                        manifestBytes = zip.readBytes()
+                    } else if (name != PatchOverlay.BUNDLE && name != PatchOverlay.SIGNATURE) {
+                        val target = File(fresh, name)
+                        target.parentFile?.mkdirs()
+                        target.outputStream().use { out -> zip.copyTo(out) }
+                    } else {
+                        refuse("The patch's files are not the ones its manifest lists.")
                     }
                 }
             }
-        } finally {
-            connection.disconnect()
+        } catch (broken: java.io.IOException) {
+            refuse("The patch cannot be unpacked.")
+        }
+        val bytes = manifestBytes ?: refuse("The patch has no manifest.")
+        val text = bytes.toString(Charsets.UTF_8)
+        val manifest = try {
+            parseManifest(text)
+        } catch (broken: org.json.JSONException) {
+            refuse("The patch's manifest cannot be read.")
+        }
+        PatchOverlay.manifestProblem(text, accepts)?.let { refuse(it) }
+        if (expected != null && manifest.version != expected) {
+            refuse("The downloaded patch is ${manifest.version}, not the patch $expected the release file names.")
+        }
+        val found = fresh.walkTopDown().filter { it.isFile }.map { it.relativeTo(fresh).invariantSeparatorsPath }.toSet()
+        if (found != manifest.files.keys) refuse("The patch's files are not the ones its manifest lists.")
+        for ((name, want) in manifest.files) {
+            if (File(fresh, name).inputStream().use { sha256(it) } != want) refuse("A file of the patch is not what its manifest says.")
         }
         try {
-            if (offer.sha256.isNotEmpty() && target.inputStream().use { sha256(it) } != offer.sha256) {
+            bundle.copyTo(File(fresh, PatchOverlay.BUNDLE), overwrite = true)
+            File(fresh, PatchOverlay.SIGNATURE).writeText(signatureBase64.trim() + "\n", Charsets.US_ASCII)
+        } catch (failed: java.io.IOException) {
+            refuse("The patch could not be written.")
+        }
+        // A build may have started while the patch was downloaded and checked: it reads the patch
+        // in place, so the swap waits for the next time.
+        if (Runs.live() != null) refuse(BUILD_RUNNING)
+        // The patch in use moves aside, the new one takes its place, the manifest is written last:
+        // PatchOverlay looks for it.
+        val current = File(root, "current")
+        val old = File(root, "old")
+        Runs.delete(old)
+        val moved = current.exists() && current.renameTo(old)
+        if (current.exists() && !moved || !fresh.renameTo(current)) {
+            if (moved && !current.exists()) old.renameTo(current)
+            refuse("The patch could not be put in place.")
+        }
+        Runs.delete(old)
+        File(current, PatchOverlay.MANIFEST).writeBytes(bytes)
+        PatchOverlay.forget()
+        return manifest
+    }
+
+    /** Download an offered bundle, pin it to the release file, verify and install it. Blocks. */
+    fun fetchAndInstall(context: Context, offer: PatchOffer, progress: (Long, Long) -> Unit = { _, _ -> }): Manifest {
+        if (Runs.live() != null) throw Refused(BUILD_RUNNING)
+        return fetchInto(PatchOverlay.root(context), File(context.cacheDir, "patch-download.zip"), offer,
+            PatchOverlay.Accepts.app(), ::httpOpen, progress)
+    }
+
+    /**
+     * The download, with the folder, the download's file and the network named. Before any request:
+     * a key to check with, a size and SHA-256 in the release file and a `key_id` that is this app's
+     * key (or none). Then at most [PatchOffer.size] bytes are read, the file must be that size with
+     * that SHA-256, and only then is the signature fetched (when the release file has none) and the
+     * bundle checked and unpacked ([installInto]). [target] is removed afterwards in every case.
+     */
+    fun fetchInto(root: File, target: File, offer: PatchOffer, accepts: PatchOverlay.Accepts,
+                  open: (String) -> InputStream = ::httpOpen, progress: (Long, Long) -> Unit = { _, _ -> }): Manifest {
+        if (accepts.key.isEmpty()) throw Refused("This patcher has no key to check patches with.")
+        if (offer.size <= 0 || !SHA256_HEX.matches(offer.sha256)) {
+            throw Refused("The release file gives no size or SHA-256 for this patch, so it is not downloaded.")
+        }
+        if (offer.keyId.isNotEmpty() && !offer.keyId.equals(keyId(accepts.key), ignoreCase = true)) {
+            throw Refused("This patch is signed with another key than the one in this patcher.")
+        }
+        try {
+            var got = 0L
+            try {
+                open(offer.url).use { input ->
+                    target.outputStream().use { out ->
+                        val buffer = ByteArray(1 shl 16)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            got += count
+                            if (got > offer.size) throw Refused("The patch is larger than the release file says.")
+                            out.write(buffer, 0, count)
+                            progress(got, offer.size)
+                        }
+                    }
+                }
+            } catch (failed: HttpFailed) {
+                throw Refused("The patch could not be downloaded (HTTP ${failed.status}).")
+            }
+            if (got != offer.size || target.length() != offer.size
+                || target.inputStream().use { sha256(it) } != offer.sha256.lowercase()) {
                 throw Refused("The downloaded patch is not the file the release file names.")
             }
-            return install(context, target, offer.signature.ifEmpty { fetchSignature(offer.url + ".sig") })
+            val signature = offer.signature.ifEmpty { fetchSignature(offer.url + ".sig", open) }
+            return installInto(root, target, signature, accepts, offer.version)
         } finally {
             target.delete()
         }
     }
 
-    /** The detached signature that lies beside a bundle (a few hundred bytes of base64). */
-    private fun fetchSignature(address: String): String {
+    /** One GET: the body of a 200 answer (closing it ends the connection), else [HttpFailed]. */
+    fun httpOpen(address: String): InputStream {
         val connection = URL(address).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 15000
             connection.readTimeout = 30000
-            if (connection.responseCode != 200) throw Refused("The patch's signature could not be downloaded (HTTP ${connection.responseCode}).")
-            val text = StringBuilder()
-            connection.inputStream.use { input ->
+            val status = connection.responseCode
+            if (status != 200) throw HttpFailed(status)
+            return object : java.io.FilterInputStream(connection.inputStream) {
+                override fun close() {
+                    try {
+                        super.close()
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+            }
+        } catch (failed: Exception) {
+            connection.disconnect()
+            throw failed
+        }
+    }
+
+    /** The detached signature that lies beside a bundle (a few hundred bytes of base64). */
+    private fun fetchSignature(address: String, open: (String) -> InputStream): String {
+        try {
+            open(address).use { input ->
+                val text = StringBuilder()
                 val buffer = ByteArray(1024)
                 while (text.length < 8192) {
                     val count = input.read(buffer)
                     if (count < 0) break
                     text.append(String(buffer, 0, count, Charsets.US_ASCII))
                 }
+                return text.toString().trim()
             }
-            return text.toString().trim()
-        } finally {
-            connection.disconnect()
+        } catch (failed: HttpFailed) {
+            throw Refused("The patch's signature could not be downloaded (HTTP ${failed.status}).")
         }
     }
 
     /** Go back to the patch this app carries. */
     fun remove(context: Context) {
-        PatchOverlay.dir(context).deleteRecursively()
+        Runs.delete(PatchOverlay.dir(context))
+        PatchOverlay.forget()
     }
 }

@@ -638,6 +638,25 @@ def jdk() -> str:
         return ""
 
 
+def make_junctions(base: Path) -> bool:
+    """For SteamTests' prune test: a game folder with two Windows junctions to a folder outside it.
+    False (nothing made) where junctions cannot be made: not Windows."""
+    try:
+        import _winapi
+        create = _winapi.CreateJunction
+    except (ImportError, AttributeError):
+        return False
+    data = base / "root" / "KingdomTwoCrowns.app" / "Contents" / "Resources" / "Data"
+    data.mkdir(parents=True)
+    (data / "level0").write_bytes(b"a")
+    inside = base / "outside" / "inside"
+    inside.mkdir(parents=True)
+    (inside / "keep.txt").write_text("not the depot's", encoding="utf-8")
+    create(str(inside), str(data / "Linked"))
+    create(str(inside), str(data / "ListedLink"))
+    return True
+
+
 @unittest.skipUnless(jdk(), "no JDK 17 here")
 class SteamSideOnThePc(unittest.TestCase):
     """The download's bookkeeping, the sign-in's steps and the clean log, against a made-up Steam
@@ -657,8 +676,11 @@ class SteamSideOnThePc(unittest.TestCase):
                             "-d", str(out), *map(str, sources)], check=True, capture_output=True, text=True)
             scratch = Path(folder) / "scratch"
             scratch.mkdir()
+            junctions = make_junctions(scratch / "prune-links")
             ran = subprocess.run([str(java), "-cp", str(out), "org.k2c.patcher.SteamTests", str(scratch)],
                                  capture_output=True, text=True, timeout=300)
+            if junctions:
+                self.assertTrue((scratch / "prune-links" / "outside" / "inside" / "keep.txt").is_file())
         lines = ran.stdout.splitlines()
         failed = [line for line in lines if line.startswith("FAIL")]
         self.assertEqual(failed, [], ran.stdout + ran.stderr)
@@ -673,6 +695,8 @@ class SteamSideOnThePc(unittest.TestCase):
                        "a_cancelled_sign_in_takes_no_code_and_a_new_one_starts",
                        "an_error_inside_the_app_stops_at_once_and_does_not_blame_the_connection"):
             self.assertIn(wanted, passed)
+        if junctions:
+            self.assertIn("prune_deletes_a_junction_as_a_link_and_never_enters_one", passed)
 
     def test_every_source_has_the_licence_header(self):
         files = sources(".java", ".c", ".cpp", ".kt", ".kts", ".xml") + [ROOT / "k2c" / "patcherapp.py", ROOT / "k2c" / "patchbundle.py"]

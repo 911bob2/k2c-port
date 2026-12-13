@@ -112,7 +112,8 @@ class Screen:
             left, top, right, bottom = (int(v) for v in re.findall(r"\d+", element.get("bounds", "[0,0][0,0]")))
             nodes.append({"text": element.get("text", ""), "id": element.get("resource-id", "").split("/")[-1],
                           "desc": element.get("content-desc", ""), "class": element.get("class", ""),
-                          "package": element.get("package", ""), "box": (left, top, right, bottom)})
+                          "package": element.get("package", ""), "box": (left, top, right, bottom),
+                          "enabled": element.get("enabled", "true") == "true"})
         return nodes
 
     def visible(self, node: dict) -> bool:
@@ -332,14 +333,30 @@ class PatcherAppOnDevice(unittest.TestCase):
         extras.setdefault("browser", "1")
         # The files stay in private storage, where run-as reads them; test 10 uses Download/K2C_Patcher.
         extras.setdefault("storage_private", "1")
+        # The game copy is checked against a list of expected files (CopyCheck): the made-up copy
+        # of put_depot_skeleton against a made-up list that matches it, else the app's own list
+        # (a test of the made-up Steam passes depot_list=fake-steam).
+        extras.setdefault("depot_list", getattr(self, "skeleton_list", None) or "-")
         arguments = "".join(f" --es {key} {value}" for key, value in extras.items() if value is not None)
         out = self.device.shell(f"am start -n {COMPONENT}{arguments}")
         self.assertNotIn("Error", out)
         time.sleep(1.5)
 
     def put_depot_skeleton(self) -> None:
-        """An empty stand-in for the game copy: only the marker file's name, no game data."""
+        """An empty stand-in for the game copy: only the marker file's name, no game data. The next
+        start() passes a list of expected files that matches it, so the copy passes the check."""
+        self.put_skeleton_list()
         self.device.shell(f"run-as {PACKAGE} sh -c 'mkdir -p files/depot/{os.path.dirname(MARKER)} && echo skeleton > files/depot/{MARKER}'")
+
+    def put_skeleton_list(self) -> None:
+        """The list of expected files of the skeleton (its one file holds "skeleton" and a newline)."""
+        data = b"skeleton\n"
+        listing = {"version": 1, "game_version": APP_GAME_VERSION, "manifest": patcherapp.GAME_MANIFEST, "bytes": len(data),
+                   "files": [{"path": MARKER, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}]}
+        local = WORK / "skeleton-depot-list.json"
+        local.write_text(json.dumps(listing), encoding="utf-8")
+        self.skeleton_list = self.put_private(local, "skeleton-depot-list.json")
+        local.unlink()
 
     def put_private(self, local: Path, name: str) -> str:
         """A file into the app's private storage, by the app's own user: a folder under Android/data
@@ -368,6 +385,17 @@ class PatcherAppOnDevice(unittest.TestCase):
                 return text
             time.sleep(1)
         self.fail(f"{id} never said {contains!r}; it says {text!r}")
+
+    def wait_enabled(self, id: str, label: str | None = None, timeout: float = 40) -> None:
+        """Wait until a button can be pressed (and says ``label``): what enables it (the copy's state,
+        the plan) comes from worker threads, and a tap on a disabled button does nothing."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            node = self.screen.find(self.screen.dump(), id=id)
+            if node is not None and node["enabled"] and (label is None or self.label_of(id) == label):
+                return
+            time.sleep(1)
+        self.fail(f"{id} never became enabled" + (f" with {label!r}" if label else ""))
 
     def label_of(self, id: str, hold: bool = False) -> str:
         """What a button says: Compose gives the button the id and its text to a node inside it."""
@@ -486,7 +514,8 @@ class PatcherAppOnDevice(unittest.TestCase):
                                                   "content. To play with your DLC, go back and sign in with Steam.")
         self.assertIn("Assembly-CSharp.dll", self.device.shell(f"run-as {PACKAGE} ls -R files/depot"))
         self.assertNotIn("readme.txt", self.device.shell(f"run-as {PACKAGE} ls -R files/depot"))
-        self.assertIn('name="check_bypassed" value="true"', self.choices())
+        # The player's word is kept with this copy (CopyCheck.ANYWAY), not as a setting.
+        self.assertIn(".k2c-use-anyway.json", self.device.shell(f"run-as {PACKAGE} ls -a files/depot"))
         screen.tap_on(id="button_primary")
 
         # Step 3: nothing is asked of Unity before the box is ticked.
@@ -927,7 +956,7 @@ class PatcherAppOnDevice(unittest.TestCase):
         fetching the (made-up) depot. Nobody is contacted."""
         screen = self.screen
         self.fresh(answers=True)
-        self.start(screen="signin", steam_fake=1)
+        self.start(screen="signin", steam_fake=1, depot_list="fake-steam")
         self.assertEqual(self.text_of("screen_title"), "Sign in to Steam")
         self.type_into("field_account", "guard_made_up_player")
         self.type_into("field_password", "not-a-real-password")
@@ -960,7 +989,9 @@ class PatcherAppOnDevice(unittest.TestCase):
         screen.tap_on(id="button_primary")
         done = self.wait_state("the download step done", lambda s: s["status"] == "done", 120)
         self.assertEqual((done["kind"], done["source"]), ("prepare", "steam"))
-        self.assertEqual(done["stages"]["source"]["text"], "downloading, MB")
+        # Downloaded, then checked in full against the list (here the made-up Steam's own).
+        self.assertEqual(done["stages"]["source"]["text"], "checking the game files")
+        self.assertIn(".k2c-checked.json", self.device.shell(f"run-as {PACKAGE} ls -a files/depot"))
         data = "files/depot/KingdomTwoCrowns.app/Contents/Resources/Data"
         self.assertEqual(self.device.shell(f"run-as {PACKAGE} stat -c %s files/depot/{MARKER}").strip(), "300000")
         self.assertIn("part0.assets", self.device.shell(f"run-as {PACKAGE} ls {data}/dlc1708680"))
@@ -989,7 +1020,7 @@ class PatcherAppOnDevice(unittest.TestCase):
 
     def sign_in_made_up(self, account: str) -> None:
         """Step 2 with the made-up Steam: ``account`` chooses what it does (FakeSteamBackend)."""
-        self.start(screen="signin", steam_fake=1)
+        self.start(screen="signin", steam_fake=1, depot_list="fake-steam")
         self.type_into("field_account", account, clear=True)  # the last account name stays after a sign-out
         self.type_into("field_password", "not-a-real-password")
         self.screen.tap_on(id="button_primary")
@@ -1268,7 +1299,9 @@ class PatcherAppOnDevice(unittest.TestCase):
         if self.ram_gib <= 4.5:
             screen.tap_on(id="dialog_confirm")
         self.wait_state("a build with the patch", lambda s: s["kind"] == "build" and s["status"] == "running", 40)
-        self.assertEqual(sorted(self.device.shell(f"run-as {PACKAGE} ls files/patch/current").split()), ["k2c", "parts", "patch.json"])
+        # The signed bundle and its signature stay beside the files: the app checks them again at each start (PatchOverlay).
+        self.assertEqual(sorted(self.device.shell(f"run-as {PACKAGE} ls files/patch/current").split()),
+                         ["bundle.sig", "bundle.zip", "k2c", "parts", "patch.json"])
         manifest = json.loads(self.device.shell(f"run-as {PACKAGE} cat files/patch/current/patch.json"))
         self.assertEqual(manifest["patch_version"], newer)
         self.assertEqual(self.device.shell(f"run-as {PACKAGE} cat files/patch/current/k2c/phonebuild.py").strip(), "# a patch made by the test")
@@ -1517,7 +1550,10 @@ class PatcherAppOnDevice(unittest.TestCase):
                                                   "content. To play with your DLC, go back and sign in with Steam.")
         self.assertIsNotNone(screen.wait(id="button_primary"))
         self.assertEqual(self.device.shell(f"run-as {PACKAGE} cat files/depot/{app}/Info.plist").strip(), "made-up list, not the game's")
-        self.assertNotIn('name="check_bypassed" value="true"', self.choices())
+        # The import hashed every file: the record of the check is written, so step 3 does not hash again.
+        listed = self.device.shell(f"run-as {PACKAGE} ls -a files/depot")
+        self.assertIn(".k2c-checked.json", listed)
+        self.assertNotIn(".k2c-use-anyway.json", listed)
         self.shot("34-picker-zip-matches.png")
 
         # A folder, copied file by file: one file differs and one is missing.
@@ -1541,12 +1577,62 @@ class PatcherAppOnDevice(unittest.TestCase):
         self.assertEqual(self.text_of("import_bypassed"), "The check was bypassed.")
         self.assertIsNotNone(screen.wait(id="dlc_line"))
         self.assertEqual(self.device.shell(f"run-as {PACKAGE} cat files/depot/{app}/Info.plist").strip(), "changed")
-        self.assertIn('name="check_bypassed" value="true"', self.choices())
+        listed = self.device.shell(f"run-as {PACKAGE} ls -a files/depot")
+        self.assertIn(".k2c-use-anyway.json", listed)
+        self.assertNotIn(".k2c-checked.json", listed)
         self.shot("37-picker-bypassed.png")
         self.device.shell(f"rm -rf {download}/k2c-test-depot.zip {download}/k2c-test-other.zip {download}/k2c-test-folder")
         self.device.shell(f"run-as {PACKAGE} rm -f files/test-depot-list.json")
         self.start(depot_list="-", screen="home")
         self.report["checks"]["pickers"] = "zip (not the game, Choose again, all match), folder (1 differs, 1 missing, Use anyway twice)"
+
+    def test_9d_a_copy_of_another_version_stops_step_3_until_it_is_deleted_or_used_anyway(self):
+        """The skeleton against the app's own list of expected files (another version, as far as the
+        check can tell): step 3 stops at it and says why; "Build with it anyway" warns, keeps the
+        word for this copy and goes on; "Delete the old copy" deletes it and opens step 2."""
+        screen = self.screen
+        self.fresh(answers=True)
+        self.device.shell(f"run-as {PACKAGE} sh -c 'mkdir -p files/depot/{os.path.dirname(MARKER)} && echo skeleton > files/depot/{MARKER}'")
+        self.start(screen="download", depot_list="-")
+        self.assertEqual(self.text_of("screen_title"), "Download")
+        screen.tap_on(id="unity_consent")
+        self.wait_enabled("button_primary")
+        screen.tap_on(id="button_primary")
+        failed = self.wait_state("the copy stopped the download step", lambda s: s["status"] == "failed", 90)
+        self.assertEqual((failed["stages"]["source"]["status"], failed["stages"]["source"]["exit"]), ("failed", 7))
+        self.assertRegex(self.wait_text("error_text", "this patcher builds"),
+                         r"^The game copy on this phone is another version; this patcher builds \d+\.\d+\.\d+\. "
+                         r"1 file differs and \d+ are missing\.$")
+        self.assertTrue(self.label_of("button_delete_old_copy").startswith("Delete the old copy ("))
+        self.assertEqual(self.label_of("button_primary"), "Back to step 2")
+        self.shot("38-copy-of-another-version.png")
+        # Build with it anyway: asked first; Cancel changes nothing.
+        screen.tap_on(id="button_build_anyway")
+        self.assertEqual(self.text_of("dialog_title"), "Build with a copy that did not pass the check?")
+        self.assertIn("will refuse to play with it", self.text_of("dialog_text"))
+        self.shot("39-build-anyway-warning.png")
+        screen.tap_on(id="dialog_dismiss")
+        self.assertNotIn(".k2c-use-anyway.json", self.device.shell(f"run-as {PACKAGE} ls -a files/depot"))
+        screen.tap_on(id="button_build_anyway")
+        screen.tap_on(id="dialog_confirm")
+        done = self.wait_state("the download step done with the copy", lambda s: s["status"] == "done", 120)
+        self.assertEqual(done["stages"]["source"]["runs"], 2)
+        self.assertIn(".k2c-use-anyway.json", self.device.shell(f"run-as {PACKAGE} ls -a files/depot"))
+        self.assertIn("WARNING", self.device.shell(f"run-as {PACKAGE} cat files/run/logs/source.log"))
+        # Another copy in its place needs a new yes: the word is for the copy it was given for.
+        self.device.shell(f"run-as {PACKAGE} sh -c 'echo skeleton2 > files/depot/{MARKER}'")
+        self.start(screen="download", depot_list="-")
+        # Coming back to the app, step 3 sees the new copy: not Done, Download again.
+        self.wait_enabled("button_primary", "Download")
+        screen.tap_on(id="button_primary")
+        self.wait_state("the new copy stopped the download step", lambda s: s["status"] == "failed", 90)
+        # Delete the old copy: asked first, then the copy goes and step 2 opens.
+        screen.tap_on(id="button_delete_old_copy")
+        self.assertEqual(self.text_of("dialog_title"), "Delete the old copy?")
+        screen.tap_on(id="dialog_confirm")
+        self.assertEqual(self.wait_text("screen_title", "yourself"), "Download it yourself")
+        self.assertNotIn("Assembly", self.device.shell(f"run-as {PACKAGE} ls -R files/depot 2>/dev/null"))
+        self.report["checks"]["copy_of_another_version"] = "stopped with its reason, used anyway after the warning, a new copy asked again, deleted"
 
     def test_9c_logs_keys_the_build_menu_and_about(self):
         """Share log, Export log, the key's export and import dialogs, About, and "Delete
@@ -1687,6 +1773,7 @@ class PatcherAppOnDevice(unittest.TestCase):
         # A game copy (the skeleton) and a built APK in the public folder, written by the app's own
         # process: on Android 11 and later it reads only the files it made there.
         apk = "k2c-port-2.5.3-0.2.0.apk"
+        self.put_skeleton_list()
         self.assertTrue(self.app_can(f"mkdir -p '{SHARED}/game/{os.path.dirname(MARKER)}' "
                                      f"&& echo skeleton > '{SHARED}/game/{MARKER}' "
                                      f"&& head -c 3145728 /dev/zero > '{SHARED}/{apk}'"),

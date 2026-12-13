@@ -123,6 +123,27 @@ class FlowTests(unittest.TestCase):
                                       "files anyway.")
         self.assertIn("error: " + state.error, state.log)
 
+    def test_another_version_and_the_offer_to_delete_the_old_copy(self):
+        state = flow()
+        state.screen, state.route, state.source_busy = "game", "steam", True
+        state.on_event("verdict", {"job": "source", "state": "other-version", "names": [],
+                                   "text": "This is Kingdom Two Crowns 2.5.0; this patcher builds version 2.5.3.",
+                                   "delete": {"bytes": 3 * 2**30}})
+        state.on_event("decide", {"job": "source", "delete": {"bytes": 3 * 2**30}})
+        self.assertEqual((state.deciding, state.delete_offer), (True, {"bytes": 3 * 2**30}))
+        self.assertEqual(pcgui.delete_label(state.delete_offer["bytes"]), "Delete the old copy (3.0 GB)")
+        state.on_event("failed", {"job": "source", "text": "Deleted the old copy (3.0 GB). Sign in with Steam to "
+                                                          "download version 2.5.3, or give a copy of version 2.5.3."})
+        self.assertEqual((state.deciding, state.delete_offer), (False, None))
+        self.assertTrue(state.error.startswith("Deleted the old copy (3.0 GB)."))
+        # A copy the player gave: no offer.
+        state.on_event("decide", {"job": "source"})
+        self.assertIsNone(state.delete_offer)
+        state.on_event("failed", {"job": "source", "text": "the game files are of another version than this patcher "
+                                                          "builds. Use --use-anyway to build with them all the same."})
+        self.assertEqual(state.error, "The game files are of another version than this patcher builds. Choose "
+                                      "another copy, or use these files anyway.")
+
     def test_the_terms_gate_the_downloads_screen_and_change_with_the_target(self):
         state = flow()
         state.screen = "downloads"
@@ -300,6 +321,17 @@ class QuestionsTests(unittest.TestCase):
         self.assertEqual(posted, ["decide"])
         threading.Timer(0.1, choice.close).start()
         self.assertFalse(choice({"state": "differs"}))
+
+    def test_the_choice_to_delete_is_given_only_where_it_was_offered(self):
+        posted = []
+        choice = pcgui.Choice(lambda kind, **fields: posted.append((kind, fields)))
+        offered = {"state": "other-version", "delete": {"bytes": 5}}
+        threading.Timer(0.1, choice.give, args=(pcpatcher.DELETE,)).start()
+        self.assertEqual(choice(offered), pcpatcher.DELETE)
+        self.assertEqual(posted, [("decide", {"job": "source", "delete": {"bytes": 5}})])
+        threading.Timer(0.1, choice.give, args=(pcpatcher.DELETE,)).start()
+        self.assertIs(choice({"state": "differs"}), False)
+        self.assertEqual(posted[-1], ("decide", {"job": "source"}))
 
 
 class ConsoleTests(unittest.TestCase):
@@ -557,6 +589,114 @@ class UpdateNotice(unittest.TestCase):
         self.assertTrue(seen["placed"] and seen["link"])
         self.assertEqual(opened, [pcgui.stand_in_release()["patcher"]["page"]])          # one click, one opening
         self.assertIn(("updates", {"force": False}), engine.calls)
+
+
+@unittest.skipUnless(display(), "no display")
+class DeleteOffer(unittest.TestCase):
+    """Step 2 of a real (hidden) window: the third button, with the copy's size, shows only while the
+    check's question offers to delete a copy in the patcher's folder."""
+
+    def test_the_button_names_the_size_and_shows_only_with_the_offer(self):
+        state = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, state, True)
+        window = pcgui.Window(pcgui.ChildEngine.stand_in(state / "stand-in.json"), hidden=True)
+        seen = {}
+
+        def look(driver):
+            flow = window.flow
+            flow.screen, flow.route, flow.source_busy = "game", "files", True
+            flow.verdict = {"state": "other-version", "names": [],
+                            "text": "This is Kingdom Two Crowns 2.5.0; this patcher builds version 2.5.3."}
+            flow.deciding, flow.delete_offer = True, {"bytes": 3 * 2**30}
+            window.refresh()
+            seen["offered"] = (bool(window.delete_button.winfo_manager()), window.delete_button.text)
+            flow.delete_offer = None
+            window.refresh()
+            seen["plain"] = bool(window.delete_button.winfo_manager())
+            flow.source_busy = False
+            window._shut()
+        driver = pcgui.Driver(window, [["wait", "found-known", 30]], None, look)
+        driver.start()
+        window.root.mainloop()
+        self.assertIsNone(driver.failure, driver.failure)
+        self.assertEqual(seen["offered"], (True, "Delete the old copy (3.0 GB)"))
+        self.assertFalse(seen["plain"])
+
+    def test_the_window_asks_before_it_deletes_and_cancel_keeps_the_copy(self):
+        """The real engine on made-up files: a zip of another game version, unpacked into a temporary
+        patcher folder. The delete button asks first; Cancel deletes nothing and leaves the question
+        as it was; Delete deletes the unpacked copy and keeps the zip."""
+        import plistlib
+        import zipfile
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        for name, version in (("old", "2.5.0"), ("right", "2.5.3")):
+            data = root / name / "depot_701162" / "KingdomTwoCrowns.app" / "Contents" / "Resources" / "Data"
+            (data / "Managed").mkdir(parents=True)
+            (data / "Managed" / "Assembly-CSharp.dll").write_bytes(b"code")
+            (data / "globalgamemanagers").write_bytes(b"ggm")
+            (data / "level0").write_bytes(name.encode() * 1000)
+            with open(data.parent.parent / "Info.plist", "wb") as handle:
+                plistlib.dump({"CFBundleShortVersionString": version}, handle)
+        parts = root / "parts"
+        parts.mkdir()
+        (parts / "game-2.5.3.json").write_text(json.dumps(pcpatcher.make_expected(root / "right" / "depot_701162")),
+                                               encoding="utf-8")
+        archive = root / "old.zip"
+        with zipfile.ZipFile(archive, "w") as out:
+            for path in (root / "old").rglob("*"):
+                if path.is_file():
+                    out.write(path, path.relative_to(root / "old").as_posix())
+        storage = root / "patcher"
+        window = pcgui.Window(pcgui.ChildEngine.real(storage=storage, parts=parts), hidden=True)
+        seen = {}
+
+        def texts(widget):
+            found = [widget.cget("text")] if isinstance(widget, pcgui.tk.Label) else []
+            for child in widget.winfo_children():
+                found += texts(child)
+            return found
+
+        def after_delete(driver):
+            seen["after"] = {"failure": driver.failure, "depot": (storage / "depot").exists(),
+                             "zip": archive.is_file(), "reason": window.flow.error,
+                             "deciding": window.flow.deciding}
+            window._shut()
+
+        def at_the_question(driver):
+            if driver.failure:
+                seen["failure"] = driver.failure
+                window._shut()
+                return
+            flow = window.flow
+            size = flow.delete_offer["bytes"]
+            seen["size"] = size
+            window.press("delete-old-copy")
+            seen["asked"] = (flow.confirm, texts(window.overlay) if window.overlay is not None else None)
+            window.press("confirm-no")
+            seen["cancelled"] = {"overlay": window.overlay, "confirm": flow.confirm, "deciding": flow.deciding,
+                                 "offer": flow.delete_offer, "depot": (storage / "depot").is_dir(),
+                                 "button": bool(window.delete_button.winfo_manager())}
+            window.press("delete-old-copy")
+            window.press("confirm-yes")
+            pcgui.Driver(window, [["wait", "source-idle", 60]], None, after_delete).start()
+
+        steps = [["wait", "found-known", 30], ["press", "primary"], ["press", "primary"], ["route", "files"],
+                 ["type", "files", str(archive)], ["press", "primary"], ["wait", "deciding", 120]]
+        driver = pcgui.Driver(window, steps, None, at_the_question)
+        driver.start()
+        window.root.mainloop()
+        self.assertNotIn("failure", seen, seen.get("failure"))
+        gb = pcpatcher.gb_text(seen["size"])
+        self.assertEqual(seen["asked"], ("delete", [f"Delete the old copy ({gb})?",
+                                                    "It is the game copy in the patcher's folder; the files are "
+                                                    "deleted for good."]))
+        self.assertEqual(seen["cancelled"], {"overlay": None, "confirm": None, "deciding": True,
+                                             "offer": {"bytes": seen["size"]}, "depot": True, "button": True})
+        after = seen["after"]
+        self.assertIsNone(after["failure"], after["failure"])
+        self.assertEqual((after["depot"], after["zip"], after["deciding"]), (False, True, False))
+        self.assertTrue(str(after["reason"]).startswith(f"Deleted the old copy ({gb})."), after["reason"])
 
 
 @unittest.skipUnless(sys.platform.startswith("linux") and display(), "Linux with a display only")

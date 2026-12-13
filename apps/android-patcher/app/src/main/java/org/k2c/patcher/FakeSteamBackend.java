@@ -232,6 +232,37 @@ final class FakeSteamBackend implements SteamBackend {
         return data;
     }
 
+    /**
+     * The list of expected files (as {@code depot.json} is written) of the made-up game depot of a
+     * Steam with the default settings: what the test build checks a download from this Steam
+     * against when the switch {@code depot_list} says {@code fake-steam}. Made-up bytes only.
+     */
+    static String depotList(String gameVersion) {
+        FakeSteamBackend fake = new FakeSteamBackend();
+        String base = "KingdomTwoCrowns.app/Contents/Resources/Data/";
+        StringBuilder files = new StringBuilder();
+        long bytes = 0;
+        for (int i = 0; i < fake.files; i++) {
+            String path = i == 0 ? SteamSignIn.MARKER : base + "level" + i + (i % 3 == 0 ? ".resS" : "");
+            int length = i == 1 ? 0 : fake.fileBytes + i * 1000;
+            byte[] digest;
+            try {
+                digest = java.security.MessageDigest.getInstance("SHA-256").digest(content(SteamSignIn.DEPOT, i, length));
+            } catch (java.security.NoSuchAlgorithmException impossible) {
+                throw new IllegalStateException(impossible);
+            }
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest) {
+                hex.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+            }
+            files.append(i == 0 ? "" : ",").append("{\"path\":\"").append(path).append("\",\"size\":").append(length)
+                    .append(",\"sha256\":\"").append(hex).append("\"}");
+            bytes += length;
+        }
+        return "{\"version\":1,\"app\":" + SteamSignIn.APP + ",\"depot\":" + SteamSignIn.DEPOT + ",\"manifest\":\"4242\","
+                + "\"game_version\":\"" + gameVersion + "\",\"bytes\":" + bytes + ",\"files\":[" + files + "]}";
+    }
+
     /** The manifest id the game's own depot was last asked for, for the tests. */
     long mainManifestAsked;
 

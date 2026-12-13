@@ -7,12 +7,16 @@ package org.k2c.patcher
  * Pure: the sizes come in, the items and their words go out (the tests run it on the PC).
  */
 object Storage {
-    /** One thing on the phone: [id] ("game", "apk", "bundle", "work", "tools", "unity"), its size, where it is, what deleting costs. */
+    /** One thing on the phone: [id] ("game", "game_other", "apk", "bundle", "work", "tools", "unity"), its size, where it is, what deleting costs. */
     data class Item(val id: String, val title: String, val where: String, val bytes: Long, val warning: String)
 
     /** What is on the phone, as Engine.storage reads it. */
     data class Found(
         val game: Long = 0,
+        /** Other game copies than the one a build uses (an earlier version in another place); 0 unless that copy is known. */
+        val otherGame: Long = 0,
+        /** Where the game files are: the copy a build uses when that is known (it passed the check, or the player chose it), the one folder that holds files, [SEVERAL], or "" (then [gameFolder]). */
+        val gameWhere: String = "",
         /** The game copy came from Steam (else the player brought it). */
         val gameFromSteam: Boolean = true,
         val apk: Long = 0,
@@ -31,6 +35,8 @@ object Storage {
     )
 
     const val PRIVATE = "In the app's own storage"
+    /** Where the game files are while it is not known which copy a build uses and more than one folder holds files. */
+    const val SEVERAL = "In more than one folder of this app"
 
     /** "2.9 GB", "148 MB", "640 KB": the screens' one size format ([Sizes.bytes]). */
     fun size(bytes: Long): String = Sizes.bytes(bytes)
@@ -40,9 +46,13 @@ object Storage {
         val inFolder = { name: String -> if (found.folder.isEmpty() || name.isEmpty()) PRIVATE else "${found.folder}/$name" }
         val out = ArrayList<Item>()
         if (found.game > 0) {
-            out.add(Item("game", "Game files", inFolder(found.gameFolder), found.game,
+            out.add(Item("game", "Game files", found.gameWhere.ifEmpty { inFolder(found.gameFolder) }, found.game,
                 "Delete to free ${size(found.game)}. To build again, for a new patch or a new DLC, you will have to " +
                     (if (found.gameFromSteam) "download them again." else "bring your copy again.")))
+        }
+        if (found.otherGame > 0) {
+            out.add(Item("game_other", "Other game copies", "In other folders of this app", found.otherGame,
+                "Delete to free ${size(found.otherGame)}. A build does not use them: it uses the game files above."))
         }
         if (found.apk > 0) {
             out.add(Item("apk", "Built game (APK)", inFolder(found.apkName), found.apk,

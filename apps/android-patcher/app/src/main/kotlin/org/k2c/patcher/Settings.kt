@@ -41,11 +41,6 @@ class Choices(private val context: Context) {
             switches.edit().putString("relay", ServerCheck.relayAddress(text)).commit()
         }
 
-    /** The file check of a brought copy did not pass and the player went on anyway. */
-    var checkBypassed: Boolean
-        get() = prefs.getBoolean("check_bypassed", false)
-        set(value) = prefs.edit().putBoolean("check_bypassed", value).apply()
-
     /** "system", "light", "dark" or "black". */
     var theme: String
         get() = prefs.getString("theme", "system") ?: "system"
@@ -108,6 +103,10 @@ data class BuildRecord(
     val builtDlc: List<Int>? = null,
     /** The DLC app ids the signed-in account owns as last read from Steam, or null when not signed in. */
     val ownedDlc: List<Int>? = null,
+    /** The last build was made from a game copy that did not pass the check (the player chose to use it anyway). */
+    val builtAnyway: Boolean = false,
+    /** That copy's version as the check read it, or "". */
+    val builtAnywayFrom: String = "",
 ) {
     /** The patch of the installed game: its version name is "GAME-PATCH", or the patch version alone. */
     val installedPatch: String get() = installed.substringAfter('-', installed)
@@ -146,8 +145,20 @@ data class BuildRecord(
             } catch (broken: Exception) {
                 null
             }
+            var anyway = false
+            var anywayFrom = ""
+            try {
+                val note = File(context.filesDir, "out/" + Pipeline.COPY_NOTE)
+                if (note.isFile) {
+                    val json = JSONObject(note.readText())
+                    anyway = json.optBoolean("use_anyway")
+                    anywayFrom = json.optString("copy_version")
+                }
+            } catch (broken: Exception) {
+                // an unreadable note says nothing
+            }
             return BuildRecord(built, at, game, patch, installed, Engine.apk(context).isFile, Engine.bundle(context).isFile,
-                builtDlc, ownedDlc)
+                builtDlc, ownedDlc, anyway, anywayFrom)
         }
     }
 }

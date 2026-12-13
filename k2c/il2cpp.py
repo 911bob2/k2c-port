@@ -192,6 +192,20 @@ def compile_native(editor: UnityEditor, sdk: AndroidSdk, linked: Path, work: Pat
     return _run_logged(editor.deploy_tool("il2cpp"), cmd, log)
 
 
+def path_map_arguments(editor: UnityEditor, sdk: AndroidSdk | None = None) -> list[str]:
+    """``--compiler-flags`` that keep this PC's folders out of the native code: the IL2CPP runtime's
+    sources are compiled from the editor's folder, and their ``__FILE__`` strings (asserts, "not
+    implemented" messages) would name it (k2c/buildpaths.py). One option per flag: a comma list
+    reaches clang as one argument."""
+    from . import buildpaths
+    extra = {editor.data: "unity"}
+    if sdk is not None:
+        extra[sdk.root] = "android-sdk"
+        if editor.expected_ndk:
+            extra[sdk.ndk(editor.expected_ndk)] = "ndk"
+    return [f"--compiler-flags={flag}" for flag in buildpaths.prefix_map_flags(extra)]
+
+
 def metadata_version(path: Path) -> int:
     """Check ``global-metadata.dat``'s magic and return its format version."""
     with open(path, "rb") as handle:
@@ -237,7 +251,7 @@ def build(data_dir: Path, out: Path, work: Path, editor: UnityEditor | None = No
 
     so = out / "lib" / abi / "libil2cpp.so"
     compile_seconds = compile_native(editor, sdk, work / "linked", work, so, work / "il2cpp.log", abi, jobs,
-                                     incremental_gc_slice(data_dir))
+                                     incremental_gc_slice(data_dir), path_map_arguments(editor, sdk))
     metadata = work / "data" / "Metadata" / "global-metadata.dat"
     if not so.is_file() or not metadata.is_file():
         raise ToolError(f"il2cpp reported success but {so if not so.is_file() else metadata} is missing "

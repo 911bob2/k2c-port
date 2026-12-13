@@ -74,6 +74,20 @@ data class RunView(
     val currentStage: StageView? get() = stages.firstOrNull { it.id == current }
 }
 
+/**
+ * The game copy on the device as step 2, step 3 and the build screen show it. [state]: "checked"
+ * (it passed the check against the pin), "anyway" (it did not, and the player chose to use it),
+ * "unchecked" (not checked yet, or it did not pass) or "no copy". [wrong]: the copy a build would
+ * use is known not to be the pinned one (a check of it failed, or its assembly says another
+ * version); an unchecked copy that may well be right is not. [version]: what the copy is known to
+ * be ("" when that cannot be told). [pinned]: the version this patcher builds. [bytes]: the size of
+ * every copy known not to match: what "Delete the old copy" deletes (0: nothing to offer).
+ */
+data class CopyView(val state: String, val version: String, val pinned: String, val bytes: Long, val wrong: Boolean = false) {
+    val found: Boolean get() = state != "no copy"
+    val checked: Boolean get() = state == "checked"
+}
+
 /** How long a build will take before it starts: [ms] (-1: no figures), what the figure rests on, and whether step 5 should measure first. */
 data class Prediction(val ms: Long, val from: String, val measure: Boolean)
 
@@ -273,13 +287,78 @@ object Engine {
      * and Update and step 5 send the player to step 3 otherwise, so a build never downloads.
      */
     fun downloadsReady(context: Context, target: String, source: String): Boolean {
+        // A copy that neither passed the check nor has the player's word is never ready: step 3's
+        // source stage checks it (cheap here: the check's record only, never hashing). The
+        // decision itself is StageInputs.downloadsReady, which the PC tests call.
+        val pin = LocalDepot.pin(context)
+        val copy = LocalDepot.find(context)
+        val steam = LocalDepot.steamRoute(context, source.ifEmpty { "local" })
         val wanted = DOWNLOAD_STAGES.split(",").toSet()
-        return plan(context, target, source).second.none { it in wanted }
+        val willRun = if (CopyCheck.accepted(copy, pin, steam)) plan(context, target, source).second else listOf("source")
+        return StageInputs.downloadsReady(copy, pin, steam, willRun, wanted)
     }
 
     // ---- the game copy ----
 
     fun localDepot(context: Context): File? = LocalDepot.find(context)
+
+    /** The source stage's exit code for a copy that is not the pinned version. */
+    const val COPY_MISMATCH = Pipeline.EXIT_COPY
+
+    /** The copy a build would use and the state of its check. [readVersion] reads the copy's version (a few MB): off the main thread. */
+    fun copyView(context: Context, source: String, readVersion: Boolean): CopyView {
+        val pin = LocalDepot.pin(context)
+        val copy = LocalDepot.find(context)
+        val state = CopyCheck.status(copy, pin, !LocalDepot.steamRoute(context, source.ifEmpty { "local" }))
+        val wrongCopies = if (readVersion) CopyCheck.wrongCopies(LocalDepot.copies(context), pin) else emptyList()
+        val version = when {
+            copy == null -> ""
+            state == CopyCheck.CHECKED -> pin?.gameVersion ?: ""
+            CopyCheck.failed(copy, pin) -> CopyCheck.failedVersion(copy)
+            state == CopyCheck.USED_ANYWAY -> CopyCheck.anywayVersion(copy)
+            // Only the assembly's constant: Info.plist is not kept up to date by the game's builds.
+            readVersion -> GameVersion.fromAssembly(File(copy, GameVersion.MANAGED + GameVersion.ASSEMBLY)) ?: ""
+            else -> ""
+        }
+        return CopyView(state, version, pin?.gameVersion ?: BuildConfig.GAME_VERSION, wrongCopies.sumOf { Shared.size(it) },
+            copy != null && copy in wrongCopies)
+    }
+
+    /**
+     * "Delete the old copy": every copy known not to match goes (a check of it failed, the player
+     * chose to use it anyway, or its assembly says another version), with its files of the check.
+     * A copy that passed or was never checked stays. Refused (false) while a run works, and false
+     * with nothing changed when no copy is known not to match. The run
+     * that stopped at the copy is ended (it cannot go on without one), and the source stage counts
+     * as not done.
+     */
+    fun deleteWrongCopies(context: Context): Boolean {
+        if (Runs.live() != null) return false
+        val pin = LocalDepot.pin(context)
+        val wrong = CopyCheck.wrongCopies(LocalDepot.copies(context), pin)
+        if (wrong.isEmpty()) return false
+        val state = Runs.current(context)
+        if (state.status == RunState.FAILED || state.status == RunState.RUNNING) {
+            // Its logs stay; the work of a stopped build cannot go on with another copy.
+            Runs.delete(File(Runs.runDir(context), "work"))
+            Runs.stateFile(context).delete()
+        }
+        forgetFrom(context, "source")
+        for (copy in wrong) Runs.delete(copy)
+        return true
+    }
+
+    /** "Build with it anyway": the player's word for the copy a build would use, as it is now. False when there is no copy. */
+    fun useCopyAnyway(context: Context): Boolean {
+        val pin = LocalDepot.pin(context) ?: return false
+        val copy = LocalDepot.find(context) ?: return false
+        return try {
+            CopyCheck.allowAnyway(copy, pin, GameVersion.of(copy))
+            true
+        } catch (failed: java.io.IOException) {
+            false
+        }
+    }
 
     /** The browser build may be chosen (PatchService.browserOffered). */
     fun browserOffered(context: Context): Boolean = PatchService.browserOffered(context)
@@ -424,8 +503,25 @@ object Engine {
             (state.status == RunState.FAILED || state.status == RunState.CANCELLED || state.status == RunState.RUNNING)
         val apk = Runs.apk(context)
         val shared = Shared.usable(context)
+        // The copy a build uses, and apart from it every other copy (old ones, that an earlier
+        // version or a test left in another place). Which copy is used is known only once it
+        // passed the check or the player chose it: before that, every copy counts as game files
+        // and none is offered as "other" (it might be the good one).
+        val pin = LocalDepot.pin(context)
+        val used = LocalDepot.find(context)
+        val places = LocalDepot.places(context).toList()
+        val known = CopyCheck.knownInUse(used, pin)
+        val filled = places.filter { Shared.size(it) > 0 }
         return Storage.Found(
-            game = LocalDepot.places(context).sumOf { Shared.size(it) },
+            game = if (known) Shared.size(used) else filled.sumOf { Shared.size(it) },
+            otherGame = CopyCheck.otherPlaces(places, used, pin).sumOf { Shared.size(it) },
+            // The folder is named for the copy in use only when it is known, or when only one place holds files.
+            gameWhere = when {
+                known && used != null -> shownPlace(context, used)
+                filled.size == 1 -> shownPlace(context, filled[0])
+                filled.size > 1 -> Storage.SEVERAL
+                else -> ""
+            },
             gameFromSteam = source != "local",
             apk = if (apk.isFile) apk.length() else 0,
             apkName = if (apk.isFile && shared && apk.parentFile == Shared.root(context)) apk.name else "",
@@ -439,10 +535,22 @@ object Engine {
         )
     }
 
+    /** Where a copy's folder is, as the Storage page says it. */
+    private fun shownPlace(context: Context, place: File): String = when {
+        Shared.usable(context) && place == Shared.game(context) -> Shared.shownRoot() + "/" + Shared.gameName(context)
+        place == Shared.privateGame(context) -> Storage.PRIVATE
+        else -> "Android/data/${context.packageName}/files/depot"
+    }
+
     /** Delete one item of the storage section ([Storage.Item.id]). Never the signing key. */
     fun deleteItem(context: Context, id: String) {
         when (id) {
             "game" -> deleteGameCopies(context)
+            "game_other" -> {
+                // Asked again here: nothing goes unless the copy a build uses is known.
+                val others = CopyCheck.otherPlaces(LocalDepot.places(context).toList(), LocalDepot.find(context), LocalDepot.pin(context))
+                for (place in others) Runs.delete(place)
+            }
             "apk" -> {
                 Runs.delete(Runs.builtApk(context))
                 for (file in Shared.builtApks(context)) file.delete()

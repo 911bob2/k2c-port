@@ -170,6 +170,30 @@ class BuildsTest(unittest.TestCase):
         self.assertIn('add_compile_options("-ffile-prefix-map=${map}")', cmake)
         self.assertLess(cmake.index("K2C_PATH_MAPS"), cmake.index("add_subdirectory"))
 
+    def test_il2cpp_maps_the_editor_the_sdk_and_the_ndk(self):
+        from k2c import il2cpp
+        editor = mock.Mock(data=Path("C:/unity/Editor/Data"), expected_ndk="27.2")
+        sdk = mock.Mock(root=Path("C:/android-sdk"))
+        sdk.ndk.return_value = Path("C:/android-sdk/ndk/27.2")
+        arguments = il2cpp.path_map_arguments(editor, sdk)
+        self.assertTrue(all(argument.startswith("--compiler-flags=-ffile-prefix-map=") for argument in arguments))
+        maps = dict(argument.split("=", 1)[1].removeprefix("-ffile-prefix-map=").rsplit("=", 1) for argument in arguments)
+        self.assertEqual(maps[str(Path("C:/unity/Editor/Data"))], "unity")
+        self.assertEqual(maps[str(Path("C:/android-sdk"))], "android-sdk")
+        self.assertEqual(maps[str(Path("C:/android-sdk/ndk/27.2"))], "ndk")
+        self.assertEqual(maps[str(buildpaths.ROOT)], "k2c")
+        sdk.ndk.assert_called_once_with("27.2")
+
+    def test_the_browser_build_maps_the_editor_the_webgl_module_and_emscripten(self):
+        from k2c import webbuild
+        build = mock.Mock(editor=mock.Mock(data=Path("C:/unity/Editor/Data")),
+                          module=mock.Mock(root=Path("C:/unity/WebGLSupport"), emsdk=Path("C:/unity/WebGLSupport/emsdk")))
+        flags = webbuild.WebBuild.path_flags(build)
+        maps = dict(flag.removeprefix("-ffile-prefix-map=").rsplit("=", 1) for flag in flags)
+        self.assertEqual(maps[str(Path("C:/unity/Editor/Data"))], "unity")
+        self.assertEqual(maps[str(Path("C:/unity/WebGLSupport"))], "webgl")
+        self.assertEqual(maps[str(Path("C:/unity/WebGLSupport/emsdk"))], "emsdk")
+
     def test_the_device_pythons_modules_map_their_sources(self):
         flags = devicepy.build_path_maps(Path("C:/w/python-home"), Path("C:/sdk/ndk"))
         self.assertIn("-ffile-prefix-map=C:/w/python-home/src=python-src", flags)

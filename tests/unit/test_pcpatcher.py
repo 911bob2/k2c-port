@@ -532,6 +532,196 @@ class SourceTests(unittest.TestCase):
         self.assertIn("steam://open/console", steps)
 
 
+class OtherVersionTests(unittest.TestCase):
+    """A copy of another game version than the list's: its own state and text, built only on the
+    player's word, and the delete offer for a copy in the patcher's own folder (made-up files only)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.storage = self.root / "patcher"
+        self.parts = self.root / "parts"
+        self.parts.mkdir()
+        self.expected = pcpatcher.make_expected(fake_depot(self.root / "right", "2.5.3"))
+        self.expected["manifest"] = "1234567890"
+        (self.parts / "game-2.5.3.json").write_text(json.dumps(self.expected), encoding="utf-8")
+
+    def step2(self, depot=None, use_anyway=False, **options):
+        stream = io.StringIO()
+        report = {}
+        source, _ = pcpatcher.prepare_source(depot, self.storage, self.parts, pcpatcher.Console(stream=stream),
+                                             use_anyway, report, **options)
+        return source, report, stream.getvalue()
+
+    def test_another_version_has_its_own_state_and_says_how_to_get_the_right_one(self):
+        old = fake_depot(self.root / "old", "2.5.0")
+        result = pcpatcher.check_source(old, self.expected)
+        self.assertEqual((result["state"], result["version"], result["expected_version"]),
+                         ("other-version", "2.5.0", "2.5.3"))
+        self.assertEqual(result["text"], "This is Kingdom Two Crowns 2.5.0; this patcher builds version 2.5.3. Sign "
+                                         "in with Steam in the patcher to download version 2.5.3, or download it "
+                                         "yourself in the Steam console: download_depot 701160 701162 1234567890")
+        # The same version with a changed file is still "differs".
+        right = fake_depot(self.root / "changed", "2.5.3")
+        (right / "KingdomTwoCrowns.app" / "Contents" / "Resources" / "Data" / "level0").write_bytes(b"other")
+        self.assertEqual(pcpatcher.check_source(right, self.expected)["state"], "differs")
+        # No version found is another version too.
+        unknown = fake_depot(self.root / "unknown", "2.5.0")
+        import plistlib
+        with open(unknown / "KingdomTwoCrowns.app" / "Contents" / "Info.plist", "wb") as handle:
+            plistlib.dump({}, handle)
+        result = pcpatcher.check_source(unknown, self.expected)
+        self.assertEqual(result["state"], "other-version")
+        self.assertTrue(result["text"].startswith("The game version of this copy is unknown; this patcher builds "
+                                                  "version 2.5.3."))
+        # A list that names no version compares the files only, as before.
+        self.assertEqual(pcpatcher.check_source(old, dict(self.expected, game_version=None))["state"], "differs")
+
+    def test_another_version_is_built_only_with_use_anyway_and_says_so(self):
+        old = fake_depot(self.root / "old", "2.5.0")
+        with self.assertRaises(ToolError) as caught:
+            self.step2(old)
+        self.assertEqual(str(caught.exception), "the game files are of another version than this patcher builds. "
+                                                "Use --use-anyway to build with them all the same.")
+        source, report, text = self.step2(old, use_anyway=True)
+        self.assertEqual(source, old)
+        self.assertEqual((report["source"]["check"], report["source"]["use_anyway"]), ("bypassed", True))
+        self.assertIn("warning: building with game version 2.5.0 all the same, as asked: the game may not work, and "
+                      "co-op players with 2.5.3 will refuse it.", text)
+        _, report, _ = self.step2(fake_depot(self.root / "right2", "2.5.3"))
+        self.assertEqual((report["source"]["check"], report["source"]["use_anyway"]), ("ok", False))
+
+    def test_a_folder_the_player_gave_is_never_offered_for_deletion(self):
+        old = fake_depot(self.root / "old", "2.5.0")
+        seen = []
+
+        def decide(checked):
+            seen.append(checked)
+            return pcpatcher.DELETE
+
+        with self.assertRaises(ToolError):
+            self.step2(old, use_anyway=decide)
+        self.assertNotIn("delete", seen[0])
+        self.assertTrue(old.is_dir())
+        with self.assertRaises(ToolError):
+            self.step2(old, delete_old=True)
+        self.assertTrue(old.is_dir())
+        self.assertIsNone(pcpatcher.own_copy(old, self.storage))
+        with self.assertRaises(ToolError):
+            pcpatcher.delete_copy(old, self.storage)
+        self.assertTrue(old.is_dir())
+
+    def test_an_unpacked_zip_in_the_patchers_folder_may_be_deleted(self):
+        old = fake_depot(self.root / "old", "2.5.0")
+        archive = self.root / "old.zip"
+        with zipfile.ZipFile(archive, "w") as out:
+            for path in old.rglob("*"):
+                if path.is_file():
+                    out.write(path, path.relative_to(old.parent).as_posix())
+        seen = []
+
+        def decide(checked):
+            seen.append(checked)
+            return pcpatcher.DELETE
+
+        with self.assertRaises(ToolError) as caught:
+            self.step2(archive, use_anyway=decide)
+        size = seen[0]["delete"]["bytes"]
+        self.assertGreater(size, 0)
+        self.assertEqual(str(caught.exception), f"Deleted the old copy ({pcpatcher.gb_text(size)}). Sign in with Steam "
+                                                "to download version 2.5.3, or give a copy of version 2.5.3.")
+        self.assertFalse((self.storage / "depot").exists())
+        self.assertTrue(archive.is_file() and old.is_dir())          # what the player gave stays
+        # Non-interactive: --delete-old-copy, and not together with --use-anyway.
+        with self.assertRaises(ToolError) as caught:
+            self.step2(archive, delete_old=True)
+        self.assertIn("Deleted the old copy", str(caught.exception))
+        self.assertFalse((self.storage / "depot").exists())
+        with self.assertRaises(ToolError) as caught:
+            self.step2(archive, use_anyway=True, delete_old=True)
+        self.assertIn("do not go together", str(caught.exception))
+        # Without either, the copy stays and the console names the option.
+        stream = io.StringIO()
+        with self.assertRaises(ToolError):
+            pcpatcher.prepare_source(archive, self.storage, self.parts, pcpatcher.Console(stream=stream), False, {})
+        self.assertTrue((self.storage / "depot").is_dir())
+        self.assertIn("--delete-old-copy deletes it", stream.getvalue())
+
+    def test_the_sign_ins_download_may_be_deleted_with_what_it_left(self):
+        from k2c import pcsteam
+        steam = pcsteam.folder(self.storage)
+        old = fake_depot(self.root / "old", "2.5.0")
+        steam.mkdir(parents=True)
+        os.replace(old, steam / "depot")
+        pcsteam.write_owned(steam, {"app": 701160, "game": True, "dlc": []})
+        self.assertEqual(pcpatcher.own_copy(steam / "depot", self.storage), (steam / "depot").resolve())
+        self.assertEqual(pcpatcher.own_copy(steam / "depot" / "KingdomTwoCrowns.app", self.storage),
+                         (steam / "depot").resolve())
+        for elsewhere in (self.storage, steam, self.storage / "work", self.root):
+            self.assertIsNone(pcpatcher.own_copy(elsewhere, self.storage), elsewhere)
+        with self.assertRaises(ToolError) as caught:
+            self.step2(signed_in=True, use_anyway=lambda checked: pcpatcher.DELETE)
+        self.assertTrue(str(caught.exception).startswith("Deleted the old copy ("))
+        self.assertFalse((steam / "depot").exists())
+        self.assertFalse((steam / pcsteam.OWNED_FILE).exists())
+
+    def test_the_wizard_asks_and_offers_the_delete_only_when_it_can(self):
+        said = []
+
+        def answers(*replies):
+            replies = list(replies)
+            return lambda prompt: replies.pop(0)
+
+        checked = {"state": "other-version", "expected_version": "2.5.3", "delete": {"bytes": 3 * 2**30}}
+        self.assertEqual(pcpatcher.ask_on_console(answers("3"), said.append)(checked), pcpatcher.DELETE)
+        self.assertIn("  3  Delete the old copy (3.0 GB)", "\n".join(said))
+        self.assertIs(pcpatcher.ask_on_console(answers("2"), said.append)(checked), True)
+        self.assertIs(pcpatcher.ask_on_console(answers(""), said.append)(checked), False)
+        said.clear()
+        plain = {"state": "differs"}
+        self.assertIs(pcpatcher.ask_on_console(answers("3", "1"), said.append)(plain), False)
+        self.assertNotIn("Delete", "\n".join(said))
+        self.assertIn("  Type one of: 1, 2", said)
+
+    def test_the_players_word_reaches_the_stages(self):
+        with unittest.mock.patch("k2c.pctools.Tools") as tools, \
+                unittest.mock.patch.object(pcpatcher, "patch_tool_folder", return_value=Path("p")):
+            tools.return_value.config.return_value = {}
+            tools.return_value.web_config.return_value = {}
+            for word in (False, True):
+                config = pcpatcher.build_config(Path("d"), Path("t"), Path("parts"), Path("w"), Path("o"), Path("k"),
+                                                use_anyway=word)
+                self.assertIs(config["use_anyway"], word)
+                config = pcpatcher.web_build_config(Path("d"), Path("t"), Path("parts"), Path("w"), Path("b"),
+                                                    use_anyway=word)
+                self.assertIs(config["use_anyway"], word)
+        from k2c import phonebuild
+        self.assertIn("use_anyway", phonebuild.Config.__dataclass_fields__)
+
+        def prepared(depot, storage, parts, console, use_anyway, report, *args, **kwargs):
+            report["source"] = {"check": "bypassed", "use_anyway": True}
+            return self.root, []
+
+        folder = self.root / "home"
+        (self.parts / "mod").mkdir()
+        (self.parts / "mod" / "K2C.Mod.dll").write_bytes(b"mod")
+        with unittest.mock.patch.dict(os.environ, {"K2C_PATCHER_HOME": str(folder)}), \
+                unittest.mock.patch.object(pcpatcher, "prepare_source", prepared), \
+                unittest.mock.patch.object(pcpatcher, "_build_android", return_value={}) as android:
+            pcpatcher.build("android", self.root / "out.apk", parts=self.parts, server=None, accept_terms=True,
+                            console=pcpatcher.Console(stream=io.StringIO()))
+        self.assertIs(android.call_args.kwargs["use_anyway"], True)
+
+    def test_the_command_line_has_the_delete_option(self):
+        with unittest.mock.patch.dict(os.environ, {"K2C_PATCHER_HOME": str(self.root / "home")}), \
+                unittest.mock.patch.object(pcpatcher, "build") as build:
+            self.assertEqual(pcpatcher.main(["build", "--accept-terms", "--no-update-check", "--delete-old-copy"]), 0)
+            self.assertIs(build.call_args.kwargs["delete_old"], True)
+            self.assertEqual(pcpatcher.main(["build", "--accept-terms", "--no-update-check"]), 0)
+            self.assertIs(build.call_args.kwargs["delete_old"], False)
+
+
 class ServerTests(unittest.TestCase):
     def test_addresses(self):
         self.assertEqual(pcpatcher.normalize_server("k2c.911bob.dev"), "wss://k2c.911bob.dev")

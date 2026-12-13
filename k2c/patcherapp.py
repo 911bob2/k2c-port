@@ -63,8 +63,8 @@ ACTIVITY = PACKAGE + ".MainActivity"
 PAYLOAD_PACKAGE = PACKAGE + ".payload"
 MIN_SDK = 28
 TARGET_SDK = 36
-VERSION_CODE = 5
-VERSION_NAME = "0.2.0"
+VERSION_CODE = 6
+VERSION_NAME = "0.2.1"
 #: ABI -> clang target triple (without the API level).
 ABIS = {"x86_64": "x86_64-linux-android", "arm64-v8a": "aarch64-linux-android"}
 #: Native programs: source file -> name in ``lib/<abi>/`` (an executable must be called lib*.so

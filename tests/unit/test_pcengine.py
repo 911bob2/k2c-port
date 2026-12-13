@@ -131,6 +131,82 @@ class JobTests(unittest.TestCase):
         self.assertIn("Traceback", crashed.exception.trace)
 
 
+class DeleteAnswerTests(unittest.TestCase):
+    """The third answer to "use files that did not pass the check?": delete the old copy, offered only
+    for a copy in the patcher's own folder. Through the console program with the real engine, on
+    made-up files in a temporary folder."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def test_the_answer_crosses_the_pipe_and_the_copy_in_the_patchers_folder_is_deleted(self):
+        import plistlib
+        import zipfile
+        for name, version in (("old", "2.5.0"), ("right", "2.5.3")):
+            data = self.root / name / "depot_701162" / "KingdomTwoCrowns.app" / "Contents" / "Resources" / "Data"
+            (data / "Managed").mkdir(parents=True)
+            (data / "Managed" / "Assembly-CSharp.dll").write_bytes(b"code")
+            (data / "globalgamemanagers").write_bytes(b"ggm")
+            (data / "level0").write_bytes(name.encode() * 1000)
+            with open(data.parent.parent / "Info.plist", "wb") as handle:
+                plistlib.dump({"CFBundleShortVersionString": version}, handle)
+        parts = self.root / "parts"
+        parts.mkdir()
+        (parts / "game-2.5.3.json").write_text(json.dumps(pcpatcher.make_expected(self.root / "right" / "depot_701162")),
+                                               encoding="utf-8")
+        archive = self.root / "old.zip"
+        with zipfile.ZipFile(archive, "w") as out:
+            for path in (self.root / "old").rglob("*"):
+                if path.is_file():
+                    out.write(path, path.relative_to(self.root / "old").as_posix())
+        storage = self.root / "patcher"
+        engine = pcgui.ChildEngine.real(storage=storage, parts=parts)
+        posted, post = recorder()
+        asked = []
+        with self.assertRaises(ToolError) as caught:
+            engine.prepare("files", str(archive), pcgui.GuiConsole(post, "source"), pcgui._closed, pcgui._closed,
+                           lambda checked: asked.append(checked) or pcpatcher.DELETE)
+        self.assertTrue(asked, str(caught.exception))
+        self.assertEqual(asked[0]["state"], "other-version")
+        size = asked[0]["delete"]["bytes"]
+        self.assertGreater(size, 0)
+        verdict = next(fields for kind, fields in posted if kind == "verdict")
+        self.assertEqual((verdict["state"], verdict["delete"]), ("other-version", {"bytes": size}))
+        self.assertTrue(str(caught.exception).startswith(f"Deleted the old copy ({pcpatcher.gb_text(size)})."))
+        self.assertFalse((storage / "depot").exists())
+        self.assertTrue(archive.is_file())
+        # A folder the player gave: no offer, and a delete answer is a plain no.
+        asked.clear()
+        with self.assertRaises(ToolError) as caught:
+            engine.prepare("files", str(self.root / "old" / "depot_701162"), pcgui.GuiConsole(post, "source"),
+                           pcgui._closed, pcgui._closed, lambda checked: asked.append(checked) or pcpatcher.DELETE)
+        self.assertNotIn("delete", asked[0])
+        self.assertIn("another version", str(caught.exception))
+        self.assertTrue((self.root / "old" / "depot_701162").is_dir())
+        self.assertEqual(engine.children, set())
+
+    def test_the_programs_side_reads_the_answer(self):
+        replies = []
+
+        class Window(io.BytesIO):
+            """The window's end of the pipe: answers each question with the next reply."""
+            def write(self, data):
+                asked = json.loads(data.decode("utf-8"))
+                threading.Thread(target=questions.give, args=(asked["id"], replies.pop(0))).start()
+                return len(data)
+
+        questions = pcengine.Questions(pcengine.Channel(io.BytesIO(), Window()))
+        offered = {"state": "other-version", "delete": {"bytes": 5}}
+        for message, checked, expected in (({"delete": True, "value": False}, offered, pcpatcher.DELETE),
+                                           ({"delete": True, "value": False}, {"state": "differs"}, False),
+                                           ({"value": True}, offered, True), ({"value": False}, offered, False),
+                                           ({"eof": True}, offered, False)):
+            replies.append(message)
+            self.assertEqual(questions.decide(checked), expected, message)
+
+
 class ChildTests(unittest.TestCase):
     """The window's side of a job's process, with made-up console programs."""
 

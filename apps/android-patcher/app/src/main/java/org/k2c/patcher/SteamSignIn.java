@@ -210,11 +210,20 @@ final class SteamSignIn {
      */
     long manifest;
 
+    /**
+     * After a download, delete what none of its manifests lists from the folder (the files of an
+     * earlier game version that the new one does not have). The phone app sets it: its folder holds
+     * only the game copy. Off by default.
+     */
+    boolean prune;
+
     /** What a download did, for the log and the tests. */
     static final class Downloaded {
         final List<DepotDownload.Result> depots = new ArrayList<>();
         SteamBackend.Ownership owned;
         long bytes;
+        /** What the prune deleted, or null when it did not run. */
+        DepotDownload.Pruned pruned;
     }
 
     /**
@@ -284,6 +293,11 @@ final class SteamSignIn {
             log.line("steam: depot " + depots.get(i).depotId + ": " + one.files + " files, " + one.filesAlreadyComplete
                     + " already complete, " + one.chunksFetched + " pieces fetched, " + one.chunksKept + " kept, "
                     + one.chunkRetries + " retries");
+        }
+        if (prune) {
+            result.pruned = DepotDownload.prune(dest, manifests);
+            log.line("steam: " + result.pruned.files + " files that the manifests do not list were deleted ("
+                    + DepotDownload.mib(result.pruned.bytes) + " MB)");
         }
         return result;
     }

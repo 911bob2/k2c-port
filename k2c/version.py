@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 
-PATCH_VERSION = "0.2.0"
+PATCH_VERSION = "0.2.1"
 PROTOCOL_VERSION = 1
 RELAY_PROTOCOL = 1
 
@@ -58,11 +58,54 @@ def shell_record(game_version: str | None, patch: str = PATCH_VERSION, code: int
             "patch_version": patch, "game_version": game, "protocol": PROTOCOL_VERSION}
 
 
-def check_shell_record(record: dict, game_version: str | None, patch: str = PATCH_VERSION) -> tuple[list[str], list[str]]:
+def _known(game_version) -> str:
+    return game_version if isinstance(game_version, str) and game_version and game_version != "unknown" else ""
+
+
+def copy_mismatch(copy_version: str | None, parts_version: str | None) -> str | None:
+    """What to tell when the player's game copy is not the version the parts were made for, or
+    None when it is. An unknown version on either side counts as another version: nothing then
+    says the two belong together."""
+    copy, parts = _known(copy_version), _known(parts_version)
+    if copy and copy == parts:
+        return None
+    have = f"This game copy is version {copy}" if copy else "The version of this game copy is unknown"
+    if not parts:
+        return (f"{have}; these parts do not name the game version they were made for. Build with parts made for "
+                "your game version, or build with the copy anyway (the game may not work, and co-op players may "
+                "refuse it).")
+    return (f"{have}; these parts are for {parts}. Download version {parts}, or build with the copy anyway (the game "
+            f"may not work, and co-op players with {parts} will refuse it).")
+
+
+def copy_warning(copy_version: str | None, parts_version: str | None) -> str:
+    """The log's line when a build goes on with a copy of another game version, as the player asked."""
+    copy, parts = _known(copy_version) or "unknown", _known(parts_version) or "unknown"
+    return (f"warning: this game copy is version {copy}; these parts are for {parts}. Building with it anyway, as "
+            f"asked: the game may not work, and co-op players with {parts} will refuse it.")
+
+
+def check_copy_version(copy_version: str | None, parts_version: str | None,
+                       use_anyway: bool = False) -> tuple[list[str], list[str]]:
+    """``(problems, notes)`` of a copy's game version against the parts' (docs/patchers/
+    phone-patcher-build.md, "The copy's version"): another or an unknown version is a problem, or
+    with ``use_anyway`` (the player's word) a warning note."""
+    text = copy_mismatch(copy_version, parts_version)
+    if text is None:
+        return [], []
+    if use_anyway:
+        return [], [copy_warning(copy_version, parts_version)]
+    return [text], []
+
+
+def check_shell_record(record: dict, game_version: str | None, patch: str = PATCH_VERSION, *,
+                       use_anyway: bool = False, copy: bool = True) -> tuple[list[str], list[str]]:
     """``(problems, notes)`` of a shell record against the build that packs it: a shell of another
     patch, version code or protocol is a problem (the parts and the build's Python are not one
-    patch); a shell named for another game version is a note (the player's copy is not the one
-    the parts were made for, which the file check has said already)."""
+    patch). ``game_version`` is the player's copy's: a shell made for another game version, or a
+    copy whose version is unknown, is a problem too, unless ``use_anyway`` (the player chose to
+    build with that copy), which makes it a warning note (:func:`check_copy_version`).
+    ``copy`` False: there is no copy to compare (a patch bundle being made)."""
     problems, notes = [], []
     if not isinstance(record, dict):
         return ["the shell's record is not a JSON object"], notes
@@ -72,8 +115,8 @@ def check_shell_record(record: dict, game_version: str | None, patch: str = PATC
         problems.append(f"the shell's version code is {record.get('version_code')}, patch {patch} has {version_code(patch)}")
     if record.get("protocol") != PROTOCOL_VERSION:
         problems.append(f"the shell was made for co-op protocol {record.get('protocol')}, this build speaks {PROTOCOL_VERSION}")
-    game = game_version if game_version and game_version != "unknown" else ""
-    if game and record.get("game_version") and record.get("game_version") != game:
-        notes.append(f"the app is named {record.get('version_name')}: the parts were made for game version "
-                     f"{record.get('game_version')}, this copy is {game}")
+    if copy:
+        found, said = check_copy_version(game_version, record.get("game_version"), use_anyway)
+        problems += found
+        notes += said
     return problems, notes

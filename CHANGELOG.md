@@ -8,6 +8,35 @@ Java shell and the build scripts). A built game is named `GAME-PATCH`, for examp
 
 K2C Port is experimental: early and still changing.
 
+## 0.2.1 (2026-12-13)
+
+Patcher 0.2.1, patch 0.2.1, game 2.5.3.
+
+- **The phone patcher checks the game copy:** a phone patcher updated from 0.1.x kept the 2.5.0
+  copy it had and would build from it, with the name 2.5.3-0.2.0; co-op then refused the game.
+  Now every file of the copy is checked against the sizes and SHA-256 sums of version 2.5.3 the
+  patcher carries before a build uses it. The full check runs once; after that a record of it is
+  enough until a file changes. Signed in to Steam, a copy of another version is updated in place:
+  only what differs is downloaded, and files that 2.5.3 does not have are deleted. A copy you
+  brought yourself that does not match stops the build, says which version it is and offers to
+  delete it (with its size) or to build with it anyway after a warning; that choice holds for that
+  copy only, and the result screen says the game was built from a copy that did not pass.
+- **Downloaded patches on the phone:** a patch downloaded by an older patcher (such as 0.1.2 for
+  game 2.5.0) is removed when the app starts, and the app builds with its own patch again. A
+  downloaded patch is used only when it is for game 2.5.3, newer than the patch inside the app, and
+  its signature and every file still check. A download must have the size and SHA-256 the release
+  file names before it is unpacked; without them in the release file, nothing is downloaded.
+- **The build checks the version too:** the phone's and the PC patcher's game and browser builds
+  stop before their first step when the copy's game version is not the one the patch was made for,
+  unless you chose to build with that copy anyway; the build's report then says so.
+- **PC patcher:** a copy of another game version is named as such ("This is Kingdom Two Crowns
+  2.5.0; this patcher builds version 2.5.3.") with how to get 2.5.3, and builds only with
+  `--use-anyway` (the window asks). An old copy in the patcher's own folder can be deleted:
+  `--delete-old-copy`, or the button in the window. A Steam download also deletes the files of an
+  earlier version.
+- **No folder names in built games:** the IL2CPP part of a built game no longer names the folders
+  it was compiled in, such as your home folder on a PC.
+
 ## 0.2.0 (2026-12-13)
 
 Patcher 0.2.0, patch 0.2.0, game 2.5.3.

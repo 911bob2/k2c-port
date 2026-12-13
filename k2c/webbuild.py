@@ -636,6 +636,14 @@ class WebBuild:
                                         "assemblies": kept,
                                         "module_report": linker_modules(linked)})
 
+    def path_flags(self) -> list[str]:
+        """``-ffile-prefix-map`` for every folder of this PC a compile sees: the IL2CPP runtime's
+        sources are compiled from the editor's folder, and their ``__FILE__`` strings would name it
+        in the WebAssembly module (k2c/buildpaths.py)."""
+        from . import buildpaths
+        return buildpaths.prefix_map_flags({self.editor.data: "unity", self.module.root: "webgl",
+                                            self.module.emsdk: "emsdk"})
+
     # 3. il2cpp -> GameAssembly.a
     def il2cpp_arguments(self) -> list:
         from . import il2cpp
@@ -655,6 +663,7 @@ class WebBuild:
         if self.variant.flags:
             # One option per flag: a comma list reaches clang as one argument.
             cmd += [f"--compiler-flags={flag}" for flag in self.variant.flags]
+        cmd += [f"--compiler-flags={flag}" for flag in self.path_flags()]
         if self.data is not None and not self.tiny:
             gc_slice = il2cpp.incremental_gc_slice(self.data)
             if gc_slice:
@@ -722,7 +731,7 @@ class WebBuild:
         stubs.write_text(STUBS_SOURCE, encoding="utf-8", newline="\n")
         for source in (gen / "UnityClassRegistration.cpp", icalls, stubs):
             obj = source.with_suffix(".o")
-            flags = ["-c", "-O2", "-std=c++17", "-fvisibility=hidden", *self.variant.flags]
+            flags = ["-c", "-O2", "-std=c++17", "-fvisibility=hidden", *self.variant.flags, *self.path_flags()]
             key = digest_files([source], json.dumps(flags))
             stamp = source.with_suffix(".json")
             if self.force or not is_current(stamp, key, [obj]):

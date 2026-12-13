@@ -65,7 +65,22 @@ The download's bookkeeping is the patcher's own (`DepotDownload`), not the libra
   then gets its name.
 - After an interruption (network loss, cancel, a killed app) the next run reads the part files
   and fetches only the chunks whose SHA-1 is wrong or missing; complete files are recognised by a
-  record of size and time (`.k2c-depot-files`) and not read again.
+  record of size, time and the SHA-1 they were checked against (`.k2c-depot-files`, first line
+  `k2c-depot-files 2`) and not read again. The record counts only when that SHA-1 is the one the
+  manifest of this run gives the file: a file recorded for another manifest (an earlier game
+  version) is hashed again and kept only if its content is what the new manifest wants. A record
+  without the SHA-1 (patcher 0.2.0 and earlier) is not read, so every file is hashed once more.
+- After the download of every depot, files and folders in the game folder that none of the
+  downloaded manifests lists are deleted (`DepotDownload.prune`, switched on by the phone app with
+  `SteamSignIn.prune`, which the phone app and the PC patcher's `PcSteamTool` switch on): what an
+  earlier game version had and the new one does not. The app's own files at the top of the folder
+  (names starting with `.k2c-`) stay. Names are compared without regard to case (the manifests come
+  from a Mac depot, whose file system ignores case), so `StreamingAssets/y` on disk is the file a
+  manifest lists as `streamingassets/Y`. Anything that is not a plain file or folder (a symbolic
+  link, a Windows junction or another reparse point, read with `NOFOLLOW_LINKS`) is deleted as a
+  link and never entered, even when its name is listed, and no folder is entered whose real path
+  leaves the game folder, so nothing outside it is touched. The stage's log says how many files
+  went.
 - A chunk that fails or arrives damaged is tried four times, each time from the next content
   server, with a growing pause.
 - File names come from the network: a name that would leave the folder is refused.
@@ -74,11 +89,18 @@ The download's bookkeeping is the patcher's own (`DepotDownload`), not the libra
 - Chunks are fetched one at a time. That costs minutes over 2.9 GB compared with several at once;
   it was left simple.
 
-The copy goes to `files/depot/` in the app's private storage, where the pipeline's stages find it
-like a copy the player put there (`LocalDepot`). The pipeline's first stage is now real
-(`@builtin:source` in `pipeline.json`): a game copy on the device is taken as it is; otherwise
-the download runs with the kept sign-in, and its progress is the stage's bar
-(`@progress <MB done> <MB in all> downloading, MB`).
+The copy goes to the game folder (`Download/K2C_Patcher/game`, or `files/depot/` in the app's
+private storage where the public folder cannot be used), where the pipeline's stages find it like a
+copy the player put there (`LocalDepot`). The pipeline's first stage (`@builtin:source` in
+`pipeline.json`) never takes a copy as it is (patcher 0.2.1; phone-patcher-flow.md, "The copy must
+be the supported version"): a copy whose record of an earlier full check against `depot.json` still
+holds is used; on this route a copy in the game folder that does not pass the full check is updated
+in place by downloading the supported manifest over it (only what differs is fetched); with no copy
+the download runs with the kept sign-in. Its progress is the stage's bar
+(`@progress <MB done> <MB in all> downloading, MB`), and after it the full check runs ("checking the
+game files", N / M files) and writes the record. A download that still does not match stops with
+"The download finished, but its files do not match version X: ... Retry downloads them again."
+On this route the player's "use anyway" for a copy does not count: the download fixes the copy.
 
 ## What is stored, and what is not
 

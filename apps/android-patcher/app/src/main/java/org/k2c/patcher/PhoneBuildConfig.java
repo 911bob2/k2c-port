@@ -21,6 +21,9 @@ import java.nio.charset.StandardCharsets;
  *
  * <pre>
  *   depot          the folder of the game copy (it holds KingdomTwoCrowns.app)
+ *   use_anyway     true when the copy did not pass the app's check against depot.json and the
+ *                  player chose to build with it anyway (CopyCheck); false otherwise. The build
+ *                  stops on a copy of another game version unless it is true
  *   unity          the folder of Unity's parts, with the sub-paths of the editor's Data folder
  *   parts          what the patcher ships: files/tools/parts (prebuilt mod and plans, own dex, shell.apk)
  *   tools          dotnet (runtime/ and host/, and phonepatch/), clang (bin/, lib/), python, java
@@ -112,6 +115,7 @@ final class PhoneBuildConfig {
                 .put("target", state.target)
                 .put("abi", state.abi == null || state.abi.isEmpty() ? Tools.abi(context) : state.abi)
                 .put("depot", depot == null ? "" : depot.getPath())
+                .put("use_anyway", LocalDepot.usedAnyway(context))
                 .put("unity", unityFolder(context).getPath())
                 .put("parts", PatchOverlay.parts(context).getPath())
                 .put("tools", toolFolders)

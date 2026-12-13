@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from k2c import nativebuild
@@ -129,6 +130,15 @@ class Plan(unittest.TestCase):
     def test_debug_information_is_opt_in(self):
         self.assertNotIn("-g", self.units()["Game.o"].flags)
         self.assertIn("-g", self.units(debug_info=True)["Game.o"].flags)
+
+    def test_every_compile_maps_the_sources_folders_to_neutral_names(self):
+        for unit in self.units().values():
+            self.assertIn(f"-ffile-prefix-map={self.il2cpp}=il2cpp", unit.flags, unit.source.name)
+            self.assertIn(f"-ffile-prefix-map={self.cpp}=cpp", unit.flags, unit.source.name)
+            self.assertIn(f"-ffile-prefix-map={Path.home()}=~", unit.flags, unit.source.name)
+        with mock.patch.object(Path, "home", side_effect=RuntimeError("no home")):
+            units = self.units()
+        self.assertTrue(all(f"-ffile-prefix-map={self.il2cpp}=il2cpp" in unit.flags for unit in units.values()))
 
     def test_large_generated_cpp_can_be_left_unoptimized(self):
         units = self.units(unoptimized_over_mb=0.00001)

@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from k2c import phonebuild
+from k2c import version as versions
 from k2c.androidsdk import ToolError
 
 STAGE_IDS = ["patch", "link-managed", "convert", "compile", "link-native", "shaders", "data", "java",
@@ -29,14 +30,22 @@ def raw_config(root: Path, **changes) -> dict:
     return raw
 
 
-def make_depot(root: Path, version: str = "2.5.0") -> Path:
+def make_depot(root: Path, version: str | None = "2.5.0") -> Path:
     data = root / "depot" / "Game.app" / "Contents" / "Resources" / "Data"
     (data / "Managed").mkdir(parents=True)
     (data / "Managed" / "Assembly-CSharp.dll").write_bytes(b"game")
     (data / "globalgamemanagers").write_bytes(b"\0" * 32 + b"6000.3.8f1\0")
     with open(data.parent.parent / "Info.plist", "wb") as handle:
-        plistlib.dump({"CFBundleShortVersionString": version}, handle)
+        plistlib.dump({"CFBundleShortVersionString": version} if version else {}, handle)
     return data
+
+
+def make_parts(root: Path, game: str | None = "2.5.0") -> Path:
+    """Parts with the shell's record (k2c/version.py), made for ``game``."""
+    parts = root / "parts"
+    parts.mkdir(parents=True, exist_ok=True)
+    (parts / versions.SHELL_RECORD).write_text(json.dumps(versions.shell_record(game)), encoding="utf-8")
+    return parts
 
 
 class PlanTests(unittest.TestCase):
@@ -99,6 +108,15 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(ToolError):
             phonebuild.Config.from_dict(raw_config(Path("/r"), low_memory="yes"))
 
+    def test_use_anyway_is_false_unless_the_app_writes_true(self):
+        self.assertFalse(phonebuild.Config.from_dict(raw_config(Path("/r"))).use_anyway)
+        self.assertTrue(phonebuild.Config.from_dict(raw_config(Path("/r"), use_anyway=True)).use_anyway)
+        self.assertFalse(phonebuild.Config.from_dict(raw_config(Path("/r"), use_anyway=False)).use_anyway)
+        for wrong in ("true", 1, None):
+            with self.subTest(value=wrong), self.assertRaises(ToolError) as caught:
+                phonebuild.Config.from_dict(raw_config(Path("/r"), use_anyway=wrong))
+            self.assertIn("'use_anyway' must be true or false", str(caught.exception))
+
     def test_unreadable_and_broken_files(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ToolError):
@@ -135,6 +153,7 @@ class StageRunnerTests(unittest.TestCase):
         self.addCleanup(self.folder.cleanup)
         self.root = Path(self.folder.name)
         make_depot(self.root)
+        make_parts(self.root)
         self.config = phonebuild.Config.from_dict(raw_config(self.root))
         self.calls = []
 
@@ -256,6 +275,108 @@ class StageRunnerTests(unittest.TestCase):
             self.assertEqual(phonebuild.main(["stage", "patch", "--config", str(config)]), 0)
             self.assertEqual(phonebuild.main(["stage", "convert", "--config", str(config)]), 1)
         self.assertIn("error:", err.getvalue())
+
+
+class CopyVersionTests(unittest.TestCase):
+    """A copy of another game version than the parts' stops the build before its first stage's work
+    (not after the long stages, at packaging), unless the player chose to use it anyway."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.root = Path(self.folder.name)
+        self.calls = []
+
+        def stand_in(name):
+            def run(build):
+                self.calls.append(name)
+                out = build.config.work / f"{name}.out"
+                out.write_text(name, encoding="utf-8")
+                return [out]
+            return run
+
+        for patch in (mock.patch.dict(phonebuild._STAGE_RUN, {s: stand_in(s) for s in STAGE_IDS}),
+                      mock.patch.dict(phonebuild._STAGE_INPUTS, {s: (lambda b, s=s: [s]) for s in STAGE_IDS})):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def run_stage(self, stage, **changes):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            marker = phonebuild.run_stage(phonebuild.Config.from_dict(raw_config(self.root, **changes)), stage)
+        return marker, out.getvalue()
+
+    def test_another_version_stops_the_first_stage_and_says_both(self):
+        make_depot(self.root, "2.5.0")
+        make_parts(self.root, "2.5.3")
+        for stage in ("patch", "shaders", "java"):
+            with self.subTest(stage=stage), self.assertRaises(ToolError) as caught:
+                self.run_stage(stage)
+            self.assertEqual(str(caught.exception),
+                             "This game copy is version 2.5.0; these parts are for 2.5.3. Download version 2.5.3, or "
+                             "build with the copy anyway (the game may not work, and co-op players with 2.5.3 will "
+                             "refuse it).")
+        self.assertEqual(self.calls, [])
+        self.assertFalse((self.root / "work" / "stages" / "patch.json").exists())
+
+    def test_an_unknown_version_is_another_version(self):
+        make_depot(self.root, None)
+        make_parts(self.root, "2.5.3")
+        self.assertIsNone(phonebuild.game_version(phonebuild.find_data(self.root / "depot")))
+        with self.assertRaises(ToolError) as caught:
+            self.run_stage("patch")
+        self.assertIn("The version of this game copy is unknown; these parts are for 2.5.3.", str(caught.exception))
+        self.assertEqual(self.calls, [])
+
+    def test_use_anyway_goes_on_with_a_warning_and_says_so_in_the_report(self):
+        make_depot(self.root, "2.5.0")
+        make_parts(self.root, "2.5.3")
+        marker, text = self.run_stage("patch", use_anyway=True)
+        self.assertEqual(self.calls, ["patch"])
+        self.assertNotIn("skipped", marker)
+        self.assertIn("warning: this game copy is version 2.5.0; these parts are for 2.5.3. Building with it anyway, "
+                      "as asked", text)
+        build = phonebuild.Build(phonebuild.Config.from_dict(raw_config(self.root, use_anyway=True)),
+                                 say=lambda *_: None)
+        self.assertEqual(build.copy_check(), "bypassed")
+
+    def test_the_same_version_passes(self):
+        make_depot(self.root, "2.5.3")
+        make_parts(self.root, "2.5.3")
+        _, text = self.run_stage("patch")
+        self.assertEqual(self.calls, ["patch"])
+        self.assertNotIn("warning", text)
+        self.assertEqual(phonebuild.Build(phonebuild.Config.from_dict(raw_config(self.root))).copy_check(), "ok")
+
+    def test_parts_without_a_record_or_with_a_list_of_another_version(self):
+        make_depot(self.root, "2.5.3")
+        (self.root / "parts").mkdir()
+        with self.assertRaises(ToolError) as caught:
+            self.run_stage("patch", use_anyway=True)
+        self.assertIn(f"the parts carry no {versions.SHELL_RECORD}", str(caught.exception))
+        make_parts(self.root, "2.5.3")
+        (self.root / "parts" / "game-2.5.0.json").write_text(json.dumps({"game_version": "2.5.0", "files": {}}),
+                                                            encoding="utf-8")
+        with self.assertRaises(ToolError) as caught:
+            phonebuild.parts_game_version(self.root / "parts")
+        self.assertIn("the shell was made for 2.5.3, the list of expected files names 2.5.0", str(caught.exception))
+        (self.root / "parts" / "game-2.5.3.json").write_text(json.dumps({"game_version": "2.5.3", "files": {}}),
+                                                            encoding="utf-8")
+        self.assertEqual(phonebuild.parts_game_version(self.root / "parts"), "2.5.3")
+
+    def test_the_package_step_checks_again(self):
+        # The packaging stage reads the record itself (shell_versions), with the same rule.
+        make_depot(self.root, "2.5.0")
+        parts = make_parts(self.root, "2.5.3")
+        with self.assertRaises(ToolError):
+            phonebuild.shell_versions(parts, "2.5.0", lambda *_: None)
+        said = []
+        names = phonebuild.shell_versions(parts, "2.5.0", said.append, use_anyway=True)
+        self.assertEqual(names["version_name"], f"2.5.3-{versions.PATCH_VERSION}")
+        self.assertIn("warning:", said[0])
+        source = Path(phonebuild.__file__).read_text(encoding="utf-8")
+        self.assertIn("shell_versions(config.parts, game_version(build.data), build.say, config.use_anyway)", source)
+        self.assertIn('"copy_check": build.copy_check()', source)
 
 
 class ToolSetupTests(unittest.TestCase):

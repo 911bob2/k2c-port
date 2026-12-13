@@ -29,6 +29,9 @@ The configuration file names everything the build is given, so nothing is search
     release_url           optional: the release file the game's patch notice reads
     jobs, memory_mb, low_memory, generics, key
                           how to build on this device, and the signing key file
+    use_anyway            optional, default false: true only when the player chose to build with a
+                          game copy that did not pass the check; a copy of another game version than
+                          the parts' then gives a warning instead of stopping the build
 
 See docs/patchers/phone-patcher-build.md.
 """
@@ -131,6 +134,7 @@ class Config:
     graphics: str = "vulkan"
     keep_intermediates: bool = True
     release_url: str | None = None
+    use_anyway: bool = False
 
     @staticmethod
     def from_dict(raw: dict) -> "Config":
@@ -201,14 +205,14 @@ class Config:
         graphics = raw.get("graphics", "vulkan")
         if graphics not in GRAPHICS:
             problems.append(f"'graphics' must be one of {', '.join(GRAPHICS)}")
-        for name in ("low_memory", "keep_intermediates"):
+        for name in ("low_memory", "keep_intermediates", "use_anyway"):
             if name in raw and not isinstance(raw[name], bool):
                 problems.append(f"'{name}' must be true or false")
         if problems:
             raise ToolError("the configuration is not usable:\n  " + "\n  ".join(problems))
         return Config(depot, unity, tools, parts, work, out, abi, tuple(sorted(set(dlc_raw))), relay, jobs, memory,
                       bool(raw.get("low_memory", False)), generics, key, graphics,
-                      bool(raw.get("keep_intermediates", True)), release_url)
+                      bool(raw.get("keep_intermediates", True)), release_url, bool(raw.get("use_anyway", False)))
 
     @staticmethod
     def load(path: Path) -> "Config":
@@ -252,6 +256,32 @@ def game_version(data: Path) -> str | None:
     """The game's version (``Data`` is at ``<app>/Contents/Resources/Data``): the constant in the
     game's assembly, else what the app's Info.plist says (:mod:`k2c.gameversion`)."""
     return gameversion.of_data(Path(data))
+
+
+def parts_game_version(parts: Path) -> str | None:
+    """The game version the parts were made for: the one in the record beside their shell
+    (``k2c/version.py`` ``SHELL_RECORD``). A list of expected files in the parts (the PC patcher's
+    ``game-<version>.json``) must include that version. None: the record names no version."""
+    path = Path(parts) / versions.SHELL_RECORD
+    if not path.is_file():
+        raise ToolError(f"the parts carry no {versions.SHELL_RECORD}: they are not parts of patch "
+                        f"{versions.PATCH_VERSION}")
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise ToolError(f"{path} is not JSON: {error}") from error
+    game = record.get("game_version") if isinstance(record, dict) else None
+    game = game if isinstance(game, str) and game and game != "unknown" else None
+    listed = []
+    for item in sorted(Path(parts).glob("game-*.json")):
+        try:
+            listed.append(json.loads(item.read_text(encoding="utf-8")).get("game_version"))
+        except (OSError, ValueError, AttributeError) as error:
+            raise ToolError(f"{item} is not a list of expected files: {error}") from error
+    if game and listed and game not in listed:
+        raise ToolError(f"the parts do not agree on the game version: the shell was made for {game}, the list of "
+                        f"expected files names {', '.join(str(item) for item in listed)}")
+    return game
 
 
 # -- measuring a stage -------------------------------------------------------------------------
@@ -353,6 +383,7 @@ class Build:
     say: object = print
     _data: Path | None = None
     _version: str | None = None
+    _copy_check: str | None = None
     markers: dict = field(default_factory=dict)
 
     # paths
@@ -367,6 +398,21 @@ class Build:
         if self._version is None:
             self._version = data_unity_version(self.data)
         return self._version
+
+    def copy_check(self) -> str:
+        """The copy's game version against the version the parts were made for
+        (``versions.check_copy_version``): ``"ok"``, or ``"bypassed"`` when they differ and the
+        configuration says ``use_anyway`` (a warning line says so). Without it a copy of another
+        or an unknown version stops the build with what to do."""
+        if self._copy_check is None:
+            copy, parts = game_version(self.data), parts_game_version(self.config.parts)
+            problems, notes = versions.check_copy_version(copy, parts, self.config.use_anyway)
+            if problems:
+                raise ToolError(problems[0])
+            for note in notes:
+                self.say(note)
+            self._copy_check = "bypassed" if notes else "ok"
+        return self._copy_check
 
     @property
     def il2cpp_work(self) -> Path:
@@ -672,7 +718,7 @@ def _patch(build: Build) -> list[Path]:
         raise ToolError(f"the patch tool wrote no K2C.Mod.dll into {out}")
     summary = config.work / "patched.json"
     _write_json(summary, {"changed": changed, "owned_dlc": list(config.dlc), "relay": config.relay,
-                          "game_version": version, "release_url": config.release_url,
+                          "game_version": version, "copy_check": build.copy_check(), "release_url": config.release_url,
                           "patch_version": versions.PATCH_VERSION, "protocol": versions.PROTOCOL_VERSION,
                           "plans": [item.name for item in plans]})
     build.say(f"patch: {', '.join(changed)}; owned DLC {list(config.dlc) or 'none'}")
@@ -910,7 +956,7 @@ def _package(build: Build) -> list[Path]:
     for required in (shell, dex, *libraries):
         if not required.is_file():
             raise ToolError(f"{required} is missing")
-    names = shell_versions(config.parts, game_version(build.data), build.say)
+    names = shell_versions(config.parts, game_version(build.data), build.say, config.use_anyway)
     extra_root = config.parts / "apk"
     extra = {path.relative_to(extra_root).as_posix(): path.read_bytes()
              for path in sorted(extra_root.rglob("*")) if path.is_file()} if extra_root.is_dir() else {}
@@ -940,11 +986,13 @@ def _package(build: Build) -> list[Path]:
     return [build.unsigned, config.work / "package.json"]
 
 
-def shell_versions(parts: Path, game: str | None, say=print) -> dict:
+def shell_versions(parts: Path, game: str | None, say=print, use_anyway: bool = False) -> dict:
     """The Android version name and code the game gets, from the record beside the parts' shell
     (``k2c/version.py`` ``SHELL_RECORD``; the shell is linked on a PC with ``GAME-PATCH`` and the
     patch's version code). Parts without the record, or with a shell of another patch or protocol
-    than this build's Python, stop the build: the parts and the scripts would not be one patch."""
+    than this build's Python, stop the build: the parts and the scripts would not be one patch.
+    A shell made for another game version than ``game`` (the copy's) stops it too, unless
+    ``use_anyway``: then it is a warning, and the app keeps the shell's name."""
     path = Path(parts) / versions.SHELL_RECORD
     if not path.is_file():
         raise ToolError(f"the parts carry no {versions.SHELL_RECORD}: they are not parts of patch "
@@ -953,9 +1001,12 @@ def shell_versions(parts: Path, game: str | None, say=print) -> dict:
         record = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as error:
         raise ToolError(f"{path} is not JSON: {error}") from error
-    problems, notes = versions.check_shell_record(record, game)
+    own, _ = versions.check_shell_record(record, game, copy=False)
+    if own:
+        raise ToolError("the parts do not belong to this patch: " + "; ".join(own))
+    problems, notes = versions.check_shell_record(record, game, use_anyway=use_anyway)
     if problems:
-        raise ToolError("the parts do not belong to this patch: " + "; ".join(problems))
+        raise ToolError(problems[0])
     for note in notes:
         say(f"package: {note}")
     say(f"package: version {record['version_name']} (code {record['version_code']})")
@@ -1046,7 +1097,8 @@ def _sign(build: Build) -> list[Path]:
     il2cpp_summary = json.loads((build.il2cpp_out / "il2cpp.json").read_text(encoding="utf-8"))
     from .build import PORT_VERSION
     report = {"apk": str(apk), "bytes": apk.stat().st_size, "abi": config.abi, "graphics": config.graphics,
-              "game_version": game_version(build.data), "port_version": PORT_VERSION, "unity": build.unity_version,
+              "game_version": game_version(build.data), "copy_check": build.copy_check(),
+              "port_version": PORT_VERSION, "unity": build.unity_version,
               "owned_dlc": list(config.dlc), "entries": package_summary["entries"],
               "libil2cpp_bytes": il2cpp_summary["libil2cpp_bytes"],
               "metadata_version": il2cpp_summary["metadata_version"], "signature_schemes": schemes,
@@ -1109,6 +1161,9 @@ def run_stage(config: Config, stage_id: str, say=print) -> dict:
         if not build.usable(need):
             raise ToolError(f"stage '{stage_id}' reads the result of '{need}', which was deleted to save storage: "
                             f"run '{need}' again")
+    # Before any work: a copy of another game version than the parts' stops here, not after the
+    # long stages (or goes on with a warning when the player chose to use it anyway).
+    build.copy_check()
     key = build.key(stage_id)
     build.marker_path(stage_id).unlink(missing_ok=True)
     build.markers.pop(stage_id, None)

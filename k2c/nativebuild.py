@@ -145,7 +145,7 @@ def _posix(path: Path | str) -> str:
     return str(path).replace("\\", "/")
 
 
-def _flags(abi: str, language: str, exceptions: bool, defines: tuple[str, ...], includes: list[Path],
+def _base_flags(abi: str, language: str, exceptions: bool, defines: tuple[str, ...], includes: list[Path],
            debug_info: bool) -> tuple[str, ...]:
     spec = ABIS[abi]
     flags = [*spec["machine"], *_HEAD]
@@ -162,6 +162,19 @@ def _flags(abi: str, language: str, exceptions: bool, defines: tuple[str, ...], 
     flags += [f"-I{_posix(path)}" for path in includes]
     flags += ["-target", spec["target"], *spec["tail"]]
     return tuple(flags)
+
+
+def source_path_maps(il2cpp_root: Path, cpp_dir: Path) -> tuple[str, ...]:
+    """``-ffile-prefix-map`` flags for the IL2CPP sources, the generated C++ and the home folder: their
+    ``__FILE__`` strings would name this machine's folders (on a PC the player's home folder) in the
+    built game (k2c/buildpaths.py). Without a home folder in the environment the other two are
+    still mapped. The browser build (``k2c.phoneweb``) uses the same."""
+    from . import buildpaths
+    folders = {Path(il2cpp_root): "il2cpp", Path(cpp_dir): "cpp"}
+    try:
+        return tuple(buildpaths.prefix_map_flags(folders))
+    except (RuntimeError, KeyError, OSError):
+        return tuple(buildpaths.prefix_map_flags(folders, home=cpp_dir))
 
 
 def plan(cpp_dir: Path, il2cpp_root: Path, obj_dir: Path, abi: str = "arm64-v8a",
@@ -191,6 +204,11 @@ def plan(cpp_dir: Path, il2cpp_root: Path, obj_dir: Path, abi: str = "arm64-v8a"
 
     def language(path: Path) -> str:
         return "c" if path.suffix == ".c" else "c++"
+
+    maps = source_path_maps(il2cpp_root, cpp_dir)
+
+    def _flags(*arguments) -> tuple[str, ...]:
+        return _base_flags(*arguments) + maps
 
     units: list[Unit] = []
     generated = sorted(p for p in cpp_dir.rglob("*") if p.suffix in (".cpp", ".c") and p.is_file())

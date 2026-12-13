@@ -52,6 +52,10 @@ public final class SteamTests {
         test("download_signs_in_again_after_the_connection_dropped", SteamTests::droppedConnection);
         test("a_cancelled_sign_in_takes_no_code_and_a_new_one_starts", SteamTests::cancelled);
         test("log_has_no_name_password_code_or_token", SteamTests::logIsClean);
+        // Made only where the caller could make Windows junctions for it (test_patcherapp.py).
+        if (new File(scratch, "prune-links").isDirectory()) {
+            test("prune_deletes_a_junction_as_a_link_and_never_enters_one", SteamTests::pruneLinks);
+        }
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }
@@ -329,6 +333,31 @@ public final class SteamTests {
             }
         }
         check(!new File(scratch, "outside").exists(), "a file was written outside the folder");
+    }
+
+    /**
+     * The caller made {@code prune-links/root} with the game's file {@code level0} and two
+     * junctions to {@code prune-links/outside/inside}: {@code Linked}, which no manifest lists, and
+     * {@code ListedLink}, whose name the manifest lists as a folder. Neither may be entered.
+     */
+    private static void pruneLinks() throws Exception {
+        File base = new File(scratch, "prune-links");
+        File root = new File(base, "root");
+        String data = "KingdomTwoCrowns.app/Contents/Resources/Data/";
+        File kept = new File(base, "outside/inside/keep.txt");
+        check(kept.isFile(), "the caller did not make the folder outside");
+        java.nio.file.Path linked = new File(root, data + "Linked").toPath();
+        check(Files.exists(linked, java.nio.file.LinkOption.NOFOLLOW_LINKS), "the caller did not make the junction");
+        List<DepotDownload.Entry> manifest = new ArrayList<>();
+        manifest.add(new DepotDownload.Entry(data + "level0", DepotDownload.Entry.FILE, 1, null, false, null,
+                new ArrayList<DepotDownload.Chunk>()));
+        manifest.add(new DepotDownload.Entry(data + "ListedLink/keep.txt", DepotDownload.Entry.FILE, 1, null, false, null,
+                new ArrayList<DepotDownload.Chunk>()));
+        DepotDownload.Pruned pruned = DepotDownload.prune(root, java.util.Collections.singletonList(manifest));
+        check(!Files.exists(linked, java.nio.file.LinkOption.NOFOLLOW_LINKS), "the junction no manifest lists is still there");
+        check(kept.isFile(), "a file behind a junction was deleted");
+        check(new File(root, data + "level0").isFile(), "a listed file was deleted");
+        check(pruned.files == 1 && pruned.bytes == 0, "expected one link and no bytes, got " + pruned.files + " and " + pruned.bytes);
     }
 
     private static void dlcDepots() throws Exception {

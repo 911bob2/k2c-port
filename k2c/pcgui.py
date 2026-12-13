@@ -125,6 +125,11 @@ def stage_words(stage_id: str, title: str, web: bool) -> str:
     return STAGE_WORDS_BY_TARGET.get((stage_id, web)) or STAGE_WORDS.get(stage_id) or title
 
 
+def delete_label(size: int) -> str:
+    """The button that deletes a failed copy from the patcher's folder: "Delete the old copy (2.9 GB)"."""
+    return f"Delete the old copy ({pcpatcher.gb_text(size)})"
+
+
 def depot_command() -> str:
     return f"download_depot {pcpatcher.APP_ID} {pcpatcher.DEPOT_MACOS} {pcpatcher.DEPOT_MANIFEST}"
 
@@ -204,7 +209,7 @@ class Flow:
         self.update: dict | None = None       # the version check's notice (the updates job)
         self.patching: str | None = None      # the Update of a patch (the patch job): running, done, failed
         self.patch_detail = ""
-        self.confirm: str | None = None       # "stop" or "close" while the window asks
+        self.confirm: str | None = None       # "stop", "close" or "delete" while the window asks
         self._moved = 0.0
         self.reset_source()
         self.reset_build()
@@ -216,6 +221,7 @@ class Flow:
         self.source: str | None = None
         self.verdict: dict | None = None
         self.deciding = False
+        self.delete_offer: dict | None = None  # {"bytes": n}: the failed copy is the patcher's own
         self.use_anyway = False
         self.signin = "form"                   # form, waiting, code, approval
         self.code_email = False
@@ -557,6 +563,8 @@ class Flow:
             return
         if kind == "decide":
             self.deciding = True
+            offer = fields.get("delete")
+            self.delete_offer = offer if isinstance(offer, dict) and isinstance(offer.get("bytes"), int) else None
             return
         if kind == "phase":
             name = fields.get("name")
@@ -599,6 +607,7 @@ class Flow:
                 self.source_ready = True
                 self.source = str((fields.get("result") or {}).get("source") or "")
                 self.deciding = False
+                self.delete_offer = None
                 self.signin = "form" if self.route == "steam" else self.signin
                 self.activity, self.fraction, self.detail = "", None, ""
             elif job == "server":
@@ -620,6 +629,7 @@ class Flow:
             if job == "source":
                 self.source_busy = False
                 self.deciding = False
+                self.delete_offer = None
                 self.signin = "form"
                 self.signin_note = ""
                 self.activity, self.fraction, self.detail = "", None, ""
@@ -973,8 +983,11 @@ class ChildEngine:
                     except EOFError:
                         child.send({"answer": message.get("id"), "eof": True})
                 elif kind == "decide":
-                    yes = bool(decide(dict(message.get("checked") or {}))) if decide is not None else False
-                    child.send({"answer": message.get("id"), "value": yes})
+                    yes = decide(dict(message.get("checked") or {})) if decide is not None else False
+                    if yes == pcpatcher.DELETE:
+                        child.send({"answer": message.get("id"), "value": False, "delete": True})
+                    else:
+                        child.send({"answer": message.get("id"), "value": yes is True})
                 elif kind == "update":
                     console.event("update", notice=dict(message.get("notice") or {}))
                 elif kind in ("result", "error", "stopped"):
@@ -1115,24 +1128,28 @@ class Questions:
 
 
 class Choice:
-    """The player's word on files that did not pass the check: asked from the worker, given in the window."""
+    """The player's word on files that did not pass the check: asked from the worker, given in the
+    window. True: use them anyway; False: choose another copy; ``pcpatcher.DELETE``: delete the old
+    copy, offered only when the check's result says it is in the patcher's folder (with its size)."""
 
     def __init__(self, post):
         self.post = post
         self._answer: queue.Queue = queue.Queue()
         self.closed = False
 
-    def __call__(self, checked: dict) -> bool:
-        self.post("decide", job="source")
+    def __call__(self, checked: dict) -> bool | str:
+        offer = checked.get("delete")
+        self.post("decide", job="source", **({"delete": offer} if offer else {}))
         while not self.closed:
             try:
-                return bool(self._answer.get(timeout=0.2))
+                answer = self._answer.get(timeout=0.2)
             except queue.Empty:
                 continue
+            return pcpatcher.DELETE if answer == pcpatcher.DELETE and offer else answer is True
         return False
 
-    def give(self, yes: bool) -> None:
-        self._answer.put(bool(yes))
+    def give(self, yes) -> None:
+        self._answer.put(pcpatcher.DELETE if yes == pcpatcher.DELETE else bool(yes))
 
     def close(self) -> None:
         self.closed = True
@@ -2221,6 +2238,9 @@ class Window:
                small=True).pack(side="left")
         Button(self.decide_row, self, "Choose another copy", lambda: self.decide(False), kind="quiet",
                small=True).pack(side="left", padx=(self.px(8), 0))
+        # Only for a copy in the patcher's own folder (a Steam download, an unpacked zip).
+        self.delete_button = Button(self.decide_row, self, "Delete the old copy",
+                                    self._ask_delete, kind="quiet", small=True)
 
     def _refresh_game(self) -> None:
         flow, c = self.flow, self.c
@@ -2289,15 +2309,22 @@ class Window:
                 key, text, names = "error_bg", error, ""
             else:
                 state = verdict["state"]
-                key = {"ok": "ok_bg", "unchecked": "raised", "differs": "warn_bg"}.get(state, "error_bg")
+                key = {"ok": "ok_bg", "unchecked": "raised", "differs": "warn_bg",
+                       "other-version": "warn_bg"}.get(state, "error_bg")
                 text = verdict["text"]
                 names = "\n".join(verdict.get("names", [])[:5]) if state == "differs" else ""
-                if state == "differs" and flow.use_anyway and flow.source_ready:
+                if state in ("differs", "other-version") and flow.use_anyway and flow.source_ready:
                     text += " You chose to use them anyway."
             self.verdict_panel.colours(key)
             fg = {"ok_bg": c["ok"], "warn_bg": c["warn"], "raised": c["text"], "error_bg": c["error_text"]}[key]
             self.verdict_text.configure(text=text, fg=fg)
             self.verdict_names.configure(text=names, fg=c["muted"] if key != "error_bg" else c["error_text"])
+            if flow.deciding and flow.delete_offer:
+                self.delete_button.set(text=delete_label(flow.delete_offer["bytes"]))
+                if not self.delete_button.winfo_manager():
+                    self.delete_button.pack(side="left", padx=(self.px(8), 0))
+            else:
+                self.delete_button.pack_forget()
             self.show(self.verdict_panel.inner, [(self.verdict_text, 0)] + ([(self.verdict_names, (4, 0))] if names else [])
                       + ([(self.decide_row, (10, 0))] if flow.deciding else []))
             shown.append((self.verdict_panel, (10, 0) if shown else 0))
@@ -2626,6 +2653,8 @@ class Window:
             self._shown = screen
             if screen == "game" and flow.route == "steam" and not flow.source_ready:
                 self.fields["account"].focus_set()
+        if flow.confirm == "delete" and not (flow.deciding and flow.delete_offer):
+            self._close_overlay()               # the question to delete is over: nothing to delete
         getattr(self, f"_refresh_{'building' if screen == 'failure' else screen}")()
         # the footer
         for widget in (self.back_button, self.extra_button, self.primary_button, self.second_button):
@@ -2703,10 +2732,11 @@ class Window:
         self.flow.set_low_memory(yes)
         self.refresh()
 
-    def decide(self, yes: bool) -> None:
+    def decide(self, yes) -> None:
+        """The player's answer: True, False or ``pcpatcher.DELETE``."""
         if self.choice is not None:
             self.flow.deciding = False
-            self.flow.use_anyway = bool(yes)
+            self.flow.use_anyway = yes is True
             self.choice.give(yes)
             self.refresh()
 
@@ -2881,7 +2911,7 @@ class Window:
             self.root.destroy()
         wait()
 
-    # -- the in-window question (Stop, Close) --
+    # -- the in-window question (Stop, Close, Delete the old copy) --
     def ask_confirm(self, kind: str, title: str, text: str, yes: str, no: str) -> None:
         if self.overlay is not None:
             return
@@ -2902,13 +2932,28 @@ class Window:
         self.overlay = cover
         self.confirm_no.focus_set()
 
-    def _confirm_answer(self, yes: bool) -> None:
-        kind = self.flow.confirm
+    def _close_overlay(self) -> None:
         if self.overlay is not None:
             self.overlay.destroy()
             self.overlay = None
         self.flow.confirm = None
-        if yes and kind == "stop" and self.console is not None:
+
+    def _ask_delete(self) -> None:
+        """The delete button: ask first, with the copy's size. Delete answers the check's question
+        with ``pcpatcher.DELETE``; Cancel leaves the question as it was."""
+        offer = self.flow.delete_offer
+        if not (self.flow.deciding and offer):
+            return
+        self.ask_confirm("delete", f"Delete the old copy ({pcpatcher.gb_text(offer['bytes'])})?",
+                         "It is the game copy in the patcher's folder; the files are deleted for good.",
+                         "Delete", "Cancel")
+
+    def _confirm_answer(self, yes: bool) -> None:
+        kind = self.flow.confirm
+        self._close_overlay()
+        if yes and kind == "delete" and self.flow.deciding and self.flow.delete_offer:
+            self.decide(pcpatcher.DELETE)
+        elif yes and kind == "stop" and self.console is not None:
             self.console.stop()
             self.flow.phase = "Stopping"
         elif yes and kind == "close":
@@ -3068,6 +3113,7 @@ class Window:
         buttons = {"primary": self.primary_button.invoke, "back": self._back, "details": self._details,
                    "stop": self._stop, "steps": self._toggle_steps, "check-server": self.check_server,
                    "anyway": lambda: self.decide(True), "other-copy": lambda: self.decide(False),
+                   "delete-old-copy": self._ask_delete,
                    "confirm-yes": lambda: self._confirm_answer(True), "confirm-no": lambda: self._confirm_answer(False),
                    "close": self.close, "build-other": self._details, "update-page": self.open_update_page,
                    "update-patch": self.update_patch}

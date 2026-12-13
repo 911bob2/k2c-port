@@ -166,6 +166,9 @@ public final class PcSteamTool {
         Recorder steam = new Recorder(backend, log);
         SteamSignIn signIn = new SteamSignIn(steam, new Memory(), log);
         signIn.manifest = manifest;
+        // The folder is the patcher's own (<storage>/steam/depot) and holds only the game copy: a
+        // pinned download deletes the files of an earlier version that the manifests do not list.
+        signIn.prune = manifest != 0;
         try {
             SteamSource.Answer answer = signInSteps(steam, signIn);
             if (answer == null) {

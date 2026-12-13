@@ -24,11 +24,16 @@ final class StageInputs {
 
     /** The values of every input for this run. Cheap: sizes and dates of files, never their contents (except small ones). */
     static Map<String, String> collect(Context context, RunState state) {
+        return collect(context, state, LocalDepot.pin(context), LocalDepot.find(context));
+    }
+
+    /** The same, for the copy {@code copy} found once by the caller (LocalDepot.find reads the check's record). */
+    static Map<String, String> collect(Context context, RunState state, CopyCheck.Pin pin, File copy) {
         Map<String, String> out = new LinkedHashMap<>();
         String abi = state.abi == null || state.abi.isEmpty() ? Tools.abi(context) : state.abi;
         String dlc = Arrays.toString(PhoneBuildConfig.ownedDlc(context, state));
-        out.put("game", state.source + " | " + expectedCopy(context) + " | " + copyOnDevice(context)
-                + ("steam".equals(state.source) ? " | dlc " + dlc : ""));
+        String status = CopyCheck.status(copy, pin, !LocalDepot.steamRoute(context, state.source));
+        out.put("game", game(state.source, pin, copy, status, "steam".equals(state.source) ? dlc : null));
         out.put("patch", patch(context));
         out.put("tools", "tools " + toolsId(context) + " | app " + appVersion(context));
         out.put("abi", abi);
@@ -38,25 +43,36 @@ final class StageInputs {
         return out;
     }
 
-    /** The game version and Steam manifest the copy must match (depot.json), or "none". */
-    private static String expectedCopy(Context context) {
-        try {
-            org.json.JSONObject depot = new org.json.JSONObject(StageDef.readAsset(context, "depot.json"));
-            return depot.optString("game_version") + " " + depot.optString("manifest");
-        } catch (IOException | org.json.JSONException none) {
-            return "none";
-        }
+    /**
+     * The value of the input "game": where the copy comes from, the pin it must match (version,
+     * manifest, the list's hash), which copy is on the device ({@link CopyCheck#identity}: its
+     * folder and the size and time of its marker file and Info.plist) and the state of its check
+     * ("checked", "anyway", "unchecked"). A new copy or another pin changes it. Writing the check's
+     * record changes only the state, from "unchecked" to "checked", and the pipeline records the
+     * fingerprint a stage has when it ends (Pipeline.runStage), so the next run finds it unchanged.
+     * No Android classes: tested on the PC (CopyCheckTest).
+     */
+    static String game(String source, CopyCheck.Pin pin, File copy, String status, String dlc) {
+        return source + " | " + (pin == null ? "none" : pin.describe()) + " | " + (copy == null ? "no copy" : CopyCheck.identity(copy))
+                + " | " + status + (dlc != null ? " | dlc " + dlc : "");
     }
 
-    /** Which copy is on the device: the size and date of its marker file and of Info.plist. A new copy changes them. */
-    private static String copyOnDevice(Context context) {
-        File depot = LocalDepot.find(context);
-        if (depot == null) {
-            return "no copy";
+    /**
+     * Whether step 3 is finished (Engine.downloadsReady): the copy may be built from
+     * ({@link CopyCheck#accepted}) and none of {@code downloadStages} is among the stages the plan
+     * would run ({@code willRun}). No Android classes: tested on the PC (CopyCheckTest).
+     */
+    static boolean downloadsReady(File copy, CopyCheck.Pin pin, boolean steamRoute, java.util.Collection<String> willRun,
+                                  java.util.Collection<String> downloadStages) {
+        if (!CopyCheck.accepted(copy, pin, steamRoute)) {
+            return false;
         }
-        File marker = new File(depot, LocalDepot.MARKER);
-        File plist = new File(depot, "KingdomTwoCrowns.app/Contents/Info.plist");
-        return depot.getPath() + " " + marker.length() + "@" + marker.lastModified() + " " + plist.length() + "@" + plist.lastModified();
+        for (String id : willRun) {
+            if (downloadStages.contains(id)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** A downloaded patch bundle's version and the hash of its manifest (which holds every file's hash); else the app's own patch. */
@@ -89,7 +105,11 @@ final class StageInputs {
 
     /** ${placeholders} of a stage's outputs. */
     static String fill(Context context, RunState state, String text) {
-        File depot = LocalDepot.find(context);
+        return fill(context, state, text, LocalDepot.find(context));
+    }
+
+    /** The same, with the depot folder the caller found once. */
+    static String fill(Context context, RunState state, String text, File depot) {
         String abi = state.abi == null || state.abi.isEmpty() ? Tools.abi(context) : state.abi;
         return text.replace("${files}", context.getFilesDir().getPath())
                 .replace("${unity}", PhoneBuildConfig.unityRoot(context).getPath())
@@ -101,11 +121,15 @@ final class StageInputs {
 
     /** Whether every output of a stage is on the device. */
     static boolean outputsPresent(Context context, RunState state, StageDef def) {
+        return outputsPresent(context, state, def, LocalDepot.find(context));
+    }
+
+    static boolean outputsPresent(Context context, RunState state, StageDef def, File depot) {
         if (def.outputs == null) {
             return false;
         }
         for (String output : def.outputs) {
-            if (!new File(fill(context, state, output)).exists()) {
+            if (!new File(fill(context, state, output, depot)).exists()) {
                 return false;
             }
         }
@@ -119,7 +143,10 @@ final class StageInputs {
      */
     static Set<String> plan(final Context context, LinkedHashMap<String, StageDef> all, final RunState state) {
         List<StageDef> forTarget = StageDef.forTarget(all, state.target);
-        Map<String, String> prints = StagePlan.fingerprints(forTarget, collect(context, state));
+        // The copy is found once: each look reads the check's record and the size and time of every listed file.
+        final CopyCheck.Pin pin = LocalDepot.pin(context);
+        final File depot = CopyCheck.choose(LocalDepot.copies(context), pin);
+        Map<String, String> prints = StagePlan.fingerprints(forTarget, collect(context, state, pin, depot));
         List<StageDef> mine = new java.util.ArrayList<>();
         for (StageDef def : forTarget) {
             if (state.stages.containsKey(def.id)) {
@@ -129,7 +156,7 @@ final class StageInputs {
         Set<String> skip = StagePlan.skippable(mine, prints, StageRecord.fingerprints(context), new StagePlan.Outputs() {
             @Override
             public boolean present(StageDef def) {
-                return outputsPresent(context, state, def);
+                return outputsPresent(context, state, def, depot);
             }
         });
         synchronized (state) {

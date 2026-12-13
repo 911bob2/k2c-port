@@ -67,11 +67,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.k2c.patcher.BuildConfig
 import org.k2c.patcher.Compat
+import org.k2c.patcher.CopyView
 import org.k2c.patcher.DepotImport
 import org.k2c.patcher.DeviceView
 import org.k2c.patcher.Downloads
 import org.k2c.patcher.Engine
 import org.k2c.patcher.PatcherModel
+import org.k2c.patcher.RunView
 import org.k2c.patcher.ServerCheck
 import org.k2c.patcher.Sizes
 import org.k2c.patcher.StageView
@@ -520,12 +522,16 @@ fun ManualScreen(model: PatcherModel) {
     val context = LocalContext.current
     val copy = model.copy
     val expected by produceState<DepotImport.Expected?>(null) { value = withContext(Dispatchers.IO) { DepotImport.expected(context) } }
-    val alreadyHere by produceState(false, copy.result, copy.accepted) {
-        value = withContext(Dispatchers.IO) { Engine.localDepot(context) != null }
+    // The copy already on the device and the state of its check (its version read from its files, never hashed here).
+    var refresh by remember { mutableStateOf(0) }
+    val here by produceState<CopyView?>(null, copy.result, copy.accepted, refresh) {
+        value = withContext(Dispatchers.IO) { Engine.copyView(context, "local", readVersion = true) }
     }
+    val alreadyHere = here?.found == true
     val done = copy.result
     val onDevice = !copy.working && (alreadyHere || done?.matches == true || copy.accepted)
     var confirm by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
 
     // The system's own pickers. The zip is read from the picked document as a stream (never
     // copied whole first); a folder is walked and copied file by file. Both report every file.
@@ -612,7 +618,30 @@ fun ManualScreen(model: PatcherModel) {
                 }
             }
         } else if (alreadyHere && !copy.working) {
-            Notice("A game copy is already on this device.", Tone.GOOD, tag = "import_result")
+            val seen = here!!
+            // Delete is offered only for copies known to be of another version (seen.bytes counts
+            // just those); a copy that was never checked may be the right one and is not offered.
+            val delete: (@Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit)? = if (seen.bytes <= 0) null else {
+                {
+                    TextButton(onClick = { deleting = true }, modifier = Modifier.testTag("button_delete_old_copy")) {
+                        Text("Delete it (${Sizes.bytes(seen.bytes)})")
+                    }
+                }
+            }
+            when {
+                seen.checked -> Notice("Kingdom Two Crowns ${seen.version} is already on this device. All files match.", Tone.GOOD,
+                    tag = "import_result")
+                seen.state == "anyway" -> Notice("The game copy on this device did not pass the check" +
+                    (if (seen.version.isNotEmpty()) " (it is version ${seen.version})" else "") +
+                    ". It is used because you chose to use it anyway.", Tone.WARN, tag = "import_result", actions = delete)
+                seen.wrong && seen.version.isNotEmpty() && seen.version != seen.pinned -> Notice("The game copy on this device is " +
+                    "version ${seen.version}; this patcher builds ${seen.pinned}. Delete it, then bring version ${seen.pinned}.",
+                    Tone.WARN, tag = "import_result", actions = delete)
+                seen.wrong -> Notice("The game copy on this device did not pass the check for version ${seen.pinned}. Delete it, " +
+                    "then bring version ${seen.pinned}.", Tone.WARN, tag = "import_result", actions = delete)
+                else -> Notice("A game copy is on this device. It has not been checked yet: the check runs in step 3.",
+                    Tone.NEUTRAL, tag = "import_result")
+            }
         }
         if (onDevice) {
             Notice("DLC ownership can't be verified this way. You won't be able to access DLC content. " +
@@ -645,13 +674,20 @@ fun ManualScreen(model: PatcherModel) {
         }
     }
 
+    if (deleting) {
+        DeleteOldCopyDialog(here?.bytes ?: 0, here?.pinned ?: BuildConfig.GAME_VERSION, onDismiss = { deleting = false }) {
+            deleting = false
+            model.deleteOldCopy(toStep2 = false) { refresh++ }
+        }
+    }
     if (confirm) {
         AlertDialog(
             modifier = DialogTags,
             onDismissRequest = { confirm = false },
             icon = { Icon(IconWarning, null) },
             title = { Text("Build with files that did not pass the check?") },
-            text = { Text("The build may fail, or the game may not work.") },
+            text = { Text("The build may fail, or the game may not work. Co-op players with version " +
+                "${expected?.gameVersion ?: BuildConfig.GAME_VERSION} will refuse to play with it.") },
             confirmButton = {
                 TextButton(modifier = Modifier.testTag("dialog_confirm"), onClick = { confirm = false; model.useAnyway() }) { Text("Use anyway") }
             },
@@ -740,12 +776,14 @@ fun DownloadScreen(model: PatcherModel) {
     }
     fun stage(id: String): StageView? = if (mine) run.stages.firstOrNull { it.id == id } else null
     val toStep2 = failed && Wording.needsStep2(run.error)
+    // The copy on the device is not the version this patcher builds: Retry would stop the same way.
+    val oldCopy = failed && copyMismatch(run)
     Screen(
         title = "Download", step = 3, onBack = { model.back() },
         bottom = {
             when {
                 finished -> Primary("Next") { model.go(PatcherModel.SERVER) }
-                toStep2 -> Primary("Back to step 2", tag = "button_primary", icon = IconBack) { model.back() }
+                toStep2 || oldCopy -> Primary("Back to step 2", tag = "button_primary", icon = IconBack) { model.back() }
                 failed -> Primary("Retry", tag = "button_primary", icon = IconRetry) { model.retry() }
                 paused -> Primary("Resume", tag = "button_primary", icon = IconRetry) { model.retry() }
                 else -> Primary(if (running) "Downloading…" else "Download", enabled = agreed && model.downloadsReady != null,
@@ -787,6 +825,7 @@ fun DownloadScreen(model: PatcherModel) {
             Notice(why, Tone.ERROR, tag = "error_text", title = if (what.isEmpty()) "The download stopped" else "Stopped at: $what",
                 actions = { LogLinks(model) { logNote = it } })
             if (logNote.isNotEmpty()) Body(logNote, tag = "status_line", dim = true, small = true)
+            if (oldCopy) OldCopyActions(model)
         }
         if (paused) {
             Notice("The app was closed while it downloaded. Resume goes on from where it stopped.", Tone.NEUTRAL,
@@ -797,6 +836,81 @@ fun DownloadScreen(model: PatcherModel) {
             Body("Notifications are off, so Android shows no progress while you are away.", tag = "notify_line", dim = true, small = true)
         }
     }
+}
+
+// ---- a game copy of another version (step 3 and the build screen) ----
+
+/** The run stopped at the source stage because the copy on the device is not the version this patcher builds. */
+fun copyMismatch(run: RunView): Boolean =
+    run.failed && run.stages.any { it.id == "source" && it.status == "failed" && it.exit == Engine.COPY_MISMATCH }
+
+/**
+ * The two ways on from a copy of another version: delete it (its size on the button) and go to
+ * step 2 for the right one, or build with it anyway after a warning.
+ */
+@Composable
+fun OldCopyActions(model: PatcherModel) {
+    val context = LocalContext.current
+    val view by produceState<CopyView?>(null, model.run.status) {
+        value = withContext(Dispatchers.IO) { Engine.copyView(context, model.choices.source, readVersion = true) }
+    }
+    var deleting by remember { mutableStateOf(false) }
+    var anyway by remember { mutableStateOf(false) }
+    val pinned = view?.pinned ?: BuildConfig.GAME_VERSION
+    val bytes = view?.bytes ?: 0L
+    Panel(tag = "old_copy") {
+        Body(if (bytes > 0) "Delete it and bring or download version $pinned, or build with it anyway."
+            else "Bring or download version $pinned in step 2, or build with it anyway.", tag = "old_copy_line", small = true)
+        // Only a copy known to be of another version is offered for deleting (bytes counts just those).
+        if (bytes > 0) {
+            Outlined("Delete the old copy (${Sizes.bytes(bytes)})", "button_delete_old_copy", icon = IconTrash, danger = true) {
+                deleting = true
+            }
+        }
+        Outlined("Build with it anyway", "button_build_anyway", icon = IconWarning) { anyway = true }
+    }
+    if (deleting) {
+        DeleteOldCopyDialog(bytes, pinned, onDismiss = { deleting = false }) {
+            deleting = false
+            model.deleteOldCopy()
+        }
+    }
+    if (anyway) {
+        val version = view?.version ?: ""
+        AlertDialog(
+            modifier = DialogTags,
+            onDismissRequest = { anyway = false },
+            icon = { Icon(IconWarning, null) },
+            title = { Text("Build with a copy that did not pass the check?", modifier = Modifier.testTag("dialog_title")) },
+            text = {
+                Text((if (version.isNotEmpty() && version != pinned) "This copy is version $version. " else "") +
+                    "The build may fail, or the game may not work. Co-op players with version $pinned will refuse to play with it.",
+                    modifier = Modifier.testTag("dialog_text"))
+            },
+            confirmButton = {
+                TextButton(modifier = Modifier.testTag("dialog_confirm"), onClick = { anyway = false; model.buildAnyway() }) {
+                    Text("Build anyway")
+                }
+            },
+            dismissButton = { TextButton(modifier = Modifier.testTag("dialog_dismiss"), onClick = { anyway = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+fun DeleteOldCopyDialog(bytes: Long, pinned: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        modifier = DialogTags,
+        onDismissRequest = onDismiss,
+        icon = { Icon(IconTrash, null) },
+        title = { Text("Delete the old copy?", modifier = Modifier.testTag("dialog_title")) },
+        text = {
+            Text("The game files that are not version $pinned are deleted" + (if (bytes > 0) " (${Sizes.bytes(bytes)})" else "") +
+                ". Then bring or download version $pinned in step 2.", modifier = Modifier.testTag("dialog_text"))
+        },
+        confirmButton = { TextButton(modifier = Modifier.testTag("dialog_confirm"), onClick = onConfirm) { Text("Delete") } },
+        dismissButton = { TextButton(modifier = Modifier.testTag("dialog_dismiss"), onClick = onDismiss) { Text("Keep it") } },
+    )
 }
 
 // ---- step 4 ----

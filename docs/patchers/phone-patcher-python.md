@@ -174,6 +174,11 @@ None of them was edited. To run on a phone:
 - **Extension modules** (`lib-dynload/*.so`, lz4, texture2ddecoder, UnityPyBoost) are loaded with
   `dlopen` from that folder. Android allows that today; from target API 37 the files must be
   read-only when loaded, so the unpacker should `chmod 444` them.
+- **The settings file.** The app writes one JSON file that both builds read (`k2c.phonebuild`, and
+  `k2c.phoneweb` through `from_app`); its keys are in phone-patcher-build.md, "The configuration".
+  `use_anyway` is `true` only when the player chose to build with a copy that did not pass the
+  check; without it a copy of another game version than the parts' stops the first stage
+  (phone-patcher-build.md, "The copy's version").
 - **Environment:** `PYTHONHOME`, `PYTHONPATH`, `HOME`, `TMPDIR` in the app's storage,
   `LD_LIBRARY_PATH` set to the native library folder, `K2C_GLSLANG`.
 - **glslang** needs the same treatment as clang: an executable named `lib*.so` in the native library

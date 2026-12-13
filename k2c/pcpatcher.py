@@ -54,7 +54,7 @@ ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resol
 DEFAULT_SERVER = "k2c.911bob.dev"
 #: This patcher's version: the one release.json lists as ``patcher.pc.version`` (the phone patcher's
 #: ``VERSION_NAME`` in k2c/patcherapp.py is held equal by a unit test: both are released together).
-PATCHER_VERSION = "0.2.0"
+PATCHER_VERSION = "0.2.1"
 APP_ID, DEPOT_MACOS = 701160, 701162
 #: Steam's manifest of the macOS depot for the game version the shipped mod was made for
 #: (game 2.5.3, Steam's public build 27314101 of 2026-12-11).
@@ -170,12 +170,25 @@ def make_expected(depot: Path, progress=None) -> dict:
             "game_version": game_version(find_data(depot)), "algorithm": "sha1", "files": listed}
 
 
+def other_version_text(version: str | None, expected: dict) -> str:
+    """What step 2 says of a copy of another game version than the list's: both versions, and how
+    to get the right one (the sign-in, or the Steam console line for that version's manifest)."""
+    want = expected.get("game_version")
+    have = f"This is Kingdom Two Crowns {version}" if version else "The game version of this copy is unknown"
+    command = (f"download_depot {expected.get('app') or APP_ID} {expected.get('depot') or DEPOT_MACOS} "
+               f"{expected.get('manifest') or DEPOT_MANIFEST}")
+    return (f"{have}; this patcher builds version {want}. Sign in with Steam in the patcher to download version "
+            f"{want}, or download it yourself in the Steam console: {command}")
+
+
 def check_source(depot: Path, expected: dict | None, progress=None) -> dict:
     """Compare a game copy with the expected list.
 
-    ``state``: ``ok`` (every file matches), ``differs`` (it is the game, some files differ or are
-    missing: the build may be run anyway, on the user's word), ``not-the-game`` (no bypass),
-    ``unchecked`` (this patcher ships no list for the copy's version).
+    ``state``: ``ok`` (every file matches), ``other-version`` (it is the game, but another or an
+    unknown version than the list's: the text names both and how to get the right one),
+    ``differs`` (the list's version, some files differ or are missing), ``not-the-game`` (no
+    bypass), ``unchecked`` (this patcher ships no list for the copy's version). ``other-version``
+    and ``differs`` may be built anyway, on the user's word.
     """
     from .phonebuild import find_data, game_version
     try:
@@ -187,6 +200,9 @@ def check_source(depot: Path, expected: dict | None, progress=None) -> dict:
         return {"state": "unchecked", "version": version,
                 "text": f"This is Kingdom Two Crowns {version or '(version unknown)'}. The files were not checked: "
                         "this patcher has no list for them."}
+    if expected.get("game_version") and version != expected["game_version"]:
+        return {"state": "other-version", "version": version, "expected_version": expected["game_version"],
+                "manifest": expected.get("manifest") or DEPOT_MANIFEST, "text": other_version_text(version, expected)}
     files = game_files(depot)
     wanted = expected["files"]
     differ, missing = [], sorted(set(wanted) - set(files))
@@ -224,6 +240,38 @@ def import_zip(archive: Path, target: Path, progress=None) -> Path:
             if progress and (index % 20 == 0 or index == len(members)):
                 progress(index, len(members), item.filename.rsplit("/", 1)[-1])
     return target
+
+
+def own_copy(source: Path, storage: Path) -> Path | None:
+    """The folder of the patcher's own (under ``storage``) that holds a game copy: the Steam
+    sign-in's download (``steam/depot``) or an unpacked zip (``depot``); None for any other copy.
+    Only those are ever offered for deletion; a folder the player gave is never one of them."""
+    try:
+        source, storage = Path(source).resolve(), Path(storage).resolve()
+    except OSError:
+        return None
+    return next((own for own in (storage / "steam" / "depot", storage / "depot")
+                 if source == own or source.is_relative_to(own)), None)
+
+
+def gb_text(size: int) -> str:
+    """A copy's size as the player reads it: "2.9 GB"."""
+    return f"{size / 2**30:.1f} GB"
+
+
+def delete_copy(source: Path, storage: Path) -> int:
+    """Delete a game copy from the patcher's own folder (:func:`own_copy`), with what its download
+    left beside it (the sign-in's DLC list). Returns the bytes deleted. Any
+    other folder is refused."""
+    from . import pcsteam, pctools
+    own = own_copy(source, storage)
+    if own is None:
+        raise ToolError(f"{source} is not in the patcher's own folder: it is not deleted")
+    size = pctools.folder_bytes(own)
+    shutil.rmtree(own)              # refuses a folder that is a link (it would point elsewhere)
+    if own.parent.name == "steam":
+        pcsteam.forget_owned(own.parent)
+    return size
 
 
 def load_expected(parts: Path, version: str | None = None) -> dict | None:
@@ -484,12 +532,13 @@ def build_config(depot: Path, tools_root: Path, parts: Path, work: Path, out: Pa
                  dlc=(), relay: str | None = None, low_memory: bool = False, jobs: int | None = None,
                  memory_mb: int | None = None, generics: str = "default", graphics: str = "vulkan",
                  keep_intermediates: bool = True, release_url: str | None = None,
-                 tool_parts: Path | None = None) -> dict:
+                 tool_parts: Path | None = None, use_anyway: bool = False) -> dict:
     """A ``k2c.phonebuild`` configuration for this PC (docs/patchers/phone-patcher-build.md).
     ``relay`` is an address without a key (:func:`split_server`); ``release_url`` the release file
     the game's patch notice reads (none: the game asks the relay's host for ``/release.json``).
     ``parts`` are the stages' (a downloaded patch's, ``k2c.pcpatches``); ``tool_parts`` the
-    patcher's own, which hold the patch tool (default: ``parts``)."""
+    patcher's own, which hold the patch tool (default: ``parts``). ``use_anyway``: the player chose
+    to build with a copy that did not pass the check (:func:`prepare_source`)."""
     from . import pctools
     tools = pctools.Tools(Path(tools_root).resolve())
     cores = os.cpu_count() or 4
@@ -504,7 +553,7 @@ def build_config(depot: Path, tools_root: Path, parts: Path, work: Path, out: Pa
             "abi": abi, "dlc": sorted(int(app) for app in dlc), "relay": relay, "jobs": int(jobs),
             "memory_mb": int(memory_mb), "low_memory": bool(low_memory), "generics": generics,
             "key": str(Path(key).resolve()), "graphics": graphics, "keep_intermediates": bool(keep_intermediates),
-            "release_url": release_url or None}
+            "release_url": release_url or None, "use_anyway": bool(use_anyway)}
 
 
 #: The browser build's settings on this PC: link at -O1 and run binaryen's -O2 passes as a stage
@@ -515,10 +564,10 @@ WEB_LINK_OPT, WEB_OPTIMIZE = "O1", "O2"
 def web_build_config(depot: Path, tools_root: Path, parts: Path, work: Path, bundle: Path, dlc=(),
                      relay: str | None = None, low_memory: bool = False, jobs: int | None = None,
                      memory_mb: int | None = None, generics: str = "default", release_url: str | None = None,
-                     optimize: str | None = None, tool_parts: Path | None = None) -> dict:
+                     optimize: str | None = None, tool_parts: Path | None = None, use_anyway: bool = False) -> dict:
     """A ``k2c.phoneweb`` configuration for this PC: the fetched tools, the parts, the copy, the
     DLC list the copy's route gave, and the relay (written into the browser build's
-    ``k2c-build.json``). ``tool_parts``: as in :func:`build_config`."""
+    ``k2c-build.json``). ``tool_parts`` and ``use_anyway``: as in :func:`build_config`."""
     from . import pctools
     tools = pctools.Tools(Path(tools_root).resolve())
     cores = os.cpu_count() or 4
@@ -534,7 +583,7 @@ def web_build_config(depot: Path, tools_root: Path, parts: Path, work: Path, bun
             "bundle": str(Path(bundle).resolve()), "tools": tool_config, "dlc": sorted(int(app) for app in dlc),
             "relay": relay, "release_url": release_url or None, "jobs": int(jobs), "memory_mb": int(memory_mb),
             "low_memory": bool(low_memory), "generics": generics, "link_opt": WEB_LINK_OPT,
-            "optimize": optimize or WEB_OPTIMIZE, "astc": True}
+            "optimize": optimize or WEB_OPTIMIZE, "astc": True, "use_anyway": bool(use_anyway)}
 
 
 def _place_by_hard_link(source: Path, target: Path, result) -> None:
@@ -917,34 +966,80 @@ def resolve_source(depot: Path | None, storage: Path, console: Console, steam: b
     return depot, [], "folder"
 
 
+#: The end of the error when a copy did not pass the check (the window says it in its own words).
+USE_ANYWAY_TEXT = "Use --use-anyway to build with them all the same."
+#: Answers of a ``use_anyway`` function besides True and False: delete the copy in the patcher's folder.
+DELETE = "delete"
+
+
+def deleted_text(size: int, checked: dict) -> str:
+    """What is said after the old copy in the patcher's folder was deleted, and what to do next."""
+    want = checked.get("expected_version")
+    get = (f"Sign in with Steam to download version {want}, or give a copy of version {want}." if want else
+           "Sign in with Steam to download the game again, or give another copy.")
+    return f"Deleted the old copy ({gb_text(size)}). {get}"
+
+
 def prepare_source(depot: Path | None, storage: Path, parts: Path, console: Console, use_anyway=False,
                    report: dict | None = None, steam: bool = False, tools_root: Path | None = None, steam_command=None,
-                   ask=input, ask_secret=getpass.getpass, signed_in: bool = False) -> tuple[Path, list[int]]:
+                   ask=input, ask_secret=getpass.getpass, signed_in: bool = False,
+                   delete_old: bool = False) -> tuple[Path, list[int]]:
     """Step 2: the game copy, checked against the expected files, and the DLC the build enables.
 
     A signed-in download's DLC list is written to ``<storage>/steam/owned.json`` only after its copy
     passed the check (or was used anyway, on the player's word); the build takes the list from there.
-    ``use_anyway`` is the player's word, or a function of the check's result that asks for it (the window)."""
+    ``use_anyway`` is the player's word, or a function of the check's result that asks for it (the
+    window, the wizard) and answers True, False or :data:`DELETE`. A copy that did not pass the check
+    and is one the patcher keeps in its own folder (:func:`own_copy`) may be deleted instead:
+    ``checked["delete"]`` gives its size to the function, and ``delete_old`` (``--delete-old-copy``)
+    deletes it without a question. Either way the build stops after the deletion.
+    ``report["source"]["use_anyway"]`` says whether the build goes on with the player's word, which
+    the stages get as the configuration's ``use_anyway`` (k2c.phonebuild, k2c.phoneweb)."""
     report = report if report is not None else {}
+    if delete_old and use_anyway is True:
+        raise ToolError("--use-anyway and --delete-old-copy do not go together: choose one")
     source, found_dlc, how = resolve_source(depot, storage, console, steam, tools_root, steam_command, ask, ask_secret,
                                             signed_in)
     expected = load_expected(parts)
     console.line(f"checking the game files in {source}")
     checked = check_source(source, expected,
                            _reporter(console, "check", lambda done, total, text: f"checking files, {done} of {total}"))
+    failed = checked["state"] in ("differs", "other-version")
+    own = own_copy(source, storage) if failed else None
+    if own is not None:
+        from . import pctools
+        checked["delete"] = {"bytes": pctools.folder_bytes(own)}
     console.line(checked["text"])
     console.event("verdict", state=checked["state"], text=checked["text"],
-                  names=(checked.get("differ", []) + checked.get("missing", []))[:10])
-    report["source"] = {"from": how, "check": checked["state"], "version": checked.get("version")}
+                  names=(checked.get("differ", []) + checked.get("missing", []))[:10],
+                  **({"delete": checked["delete"]} if "delete" in checked else {}))
+    report["source"] = {"from": how, "check": checked["state"], "version": checked.get("version"),
+                        "use_anyway": use_anyway is True}
     if checked["state"] == "not-the-game":
         raise ToolError(checked["text"])
-    if checked["state"] == "differs":
-        for name in (checked["differ"] + checked["missing"])[:10]:
+    if failed:
+        for name in (checked.get("differ", []) + checked.get("missing", []))[:10]:
             console.line(f"  {name}")
-        if not (use_anyway(checked) if callable(use_anyway) else use_anyway):
-            raise ToolError("the game files did not pass the check. Use --use-anyway to build with them all the same.")
-        console.line("Building with files that did not pass the check, as asked.")
+        answer = DELETE if delete_old and "delete" in checked else \
+            (use_anyway(checked) if callable(use_anyway) else use_anyway)
+        if answer == DELETE and "delete" in checked:
+            size = delete_copy(source, storage)
+            raise ToolError(deleted_text(size, checked))
+        if answer is not True:
+            if "delete" in checked:
+                console.line(f"The copy is in the patcher's folder: --delete-old-copy deletes it "
+                             f"({gb_text(checked['delete']['bytes'])}).")
+            lead = ("the game files are of another version than this patcher builds"
+                    if checked["state"] == "other-version" else "the game files did not pass the check")
+            raise ToolError(f"{lead}. {USE_ANYWAY_TEXT}")
+        if checked["state"] == "other-version":
+            want = checked["expected_version"]
+            console.line(f"warning: building with game version {checked.get('version') or 'unknown'} all the same, as "
+                         f"asked: the game may not work, and co-op players with {want} will refuse it.")
+        else:
+            console.line("Building with files that did not pass the check, as asked.")
         report["source"]["check"] = "bypassed"
+        report["source"]["use_anyway"] = True
     if how == "sign-in":
         from . import pcsteam
         steam_folder = pcsteam.folder(storage)
@@ -1017,7 +1112,8 @@ def build(target: str, out_apk: Path | None, depot: Path | None = None, tools_ro
           use_anyway: bool = False, accept_terms: bool = False, console: Console | None = None,
           isolated: bool = True, wait_for_memory: bool = False,
           keep_intermediates: bool = True, release_url: str | None = None, steam: bool = False, ask=input,
-          ask_secret=getpass.getpass, optimize: str | None = None, signed_in: bool = False) -> dict:
+          ask_secret=getpass.getpass, optimize: str | None = None, signed_in: bool = False,
+          delete_old: bool = False) -> dict:
     """Steps 2 to 5 for ``target`` (``android``, ``web`` or ``both``). Returns the report (also
     written beside each result). Asks nothing, except the Steam sign-in's questions with ``steam``.
     ``out_apk`` is the APK (android), the ``.k2cweb`` file (web), or the folder for both.
@@ -1055,7 +1151,7 @@ def build(target: str, out_apk: Path | None, depot: Path | None = None, tools_ro
 
     console.event("phase", name="source")
     source, found_dlc = prepare_source(depot, base, parts, console, use_anyway, report, steam, tools_root,
-                                       ask=ask, ask_secret=ask_secret, signed_in=signed_in)
+                                       ask=ask, ask_secret=ask_secret, signed_in=signed_in, delete_old=delete_old)
 
     relay, server_key = split_server(server)
     if relay:
@@ -1065,7 +1161,10 @@ def build(target: str, out_apk: Path | None, depot: Path | None = None, tools_ro
                      + ("" if ok else ". The game will not be able to play online with this address until it answers."))
         report["server"] = {"relay": relay, "reachable": ok, "closed_key_given": bool(server_key)}
 
-    staged = {"stage_parts": stage_parts, "code": code}
+    # The player's word on a copy that did not pass the check goes to the stages too: they compare
+    # the copy's game version with the parts' and stop on another one without it.
+    bypass = use_anyway is True or bool(report.get("source", {}).get("use_anyway"))
+    staged = {"stage_parts": stage_parts, "code": code, "use_anyway": bypass}
     if target == "android":
         return _build_android(report, source, found_dlc, relay, outputs["android"], tools_root, parts,
                               Path(work or base / "work" / abi), abi, low_memory, jobs, generics, graphics, console,
@@ -1095,7 +1194,7 @@ def _build_android(report: dict, source: Path, found_dlc: list[int], relay: str 
                    tools_root: Path, parts: Path, work: Path, abi: str, low_memory: bool, jobs: int | None,
                    generics: str, graphics: str, console: Console, isolated: bool, wait_for_memory: bool,
                    keep_intermediates: bool, release_url: str | None, stage_parts: Path | None = None,
-                   code: Path | None = None) -> dict:
+                   code: Path | None = None, use_anyway: bool = False) -> dict:
     """Steps 3 and 5 for the APK (``k2c.phonebuild``'s stages). ``parts`` are the patcher's own (the
     tools' lists, the key maker, the patch tool), ``stage_parts`` and ``code`` the patch's
     (:func:`patch_for_build`)."""
@@ -1114,7 +1213,7 @@ def _build_android(report: dict, source: Path, found_dlc: list[int], relay: str 
     out_dir = Path(out_apk).resolve().parent if out_apk else Path.cwd()
     config = build_config(source, tools_root, stage_parts or parts, work, work / "out", key, abi, found_dlc,
                           relay, low_memory, jobs, None, generics, graphics, keep_intermediates, release_url,
-                          tool_parts=parts)
+                          tool_parts=parts, use_anyway=use_anyway)
     config_path = work / "phonebuild.json"
     work.mkdir(parents=True, exist_ok=True)
     config_path.write_text(json.dumps(config, indent=1), encoding="utf-8")
@@ -1149,7 +1248,7 @@ def _build_android(report: dict, source: Path, found_dlc: list[int], relay: str 
 def _build_web(report: dict, source: Path, found_dlc: list[int], relay: str | None, bundle: Path, tools_root: Path,
                parts: Path, work: Path, low_memory: bool, jobs: int | None, generics: str, console: Console,
                isolated: bool, wait_for_memory: bool, release_url: str | None, optimize: str | None,
-               stage_parts: Path | None = None, code: Path | None = None) -> dict:
+               stage_parts: Path | None = None, code: Path | None = None, use_anyway: bool = False) -> dict:
     """Steps 3 and 5 for the browser file (``k2c.phoneweb``'s stages, ``patch`` to ``bundle``);
     ``parts``, ``stage_parts`` and ``code`` as in :func:`_build_android`."""
     from . import pctools
@@ -1165,7 +1264,7 @@ def _build_web(report: dict, source: Path, found_dlc: list[int], relay: str | No
         raise ToolError("the tools are not complete: " + "; ".join(missing))
     bundle = Path(bundle).resolve()
     config = web_build_config(source, tools_root, stage_parts or parts, work, bundle, found_dlc, relay, low_memory,
-                              jobs, None, generics, release_url, optimize, tool_parts=parts)
+                              jobs, None, generics, release_url, optimize, tool_parts=parts, use_anyway=use_anyway)
     config_path = work / "phoneweb.json"
     work.mkdir(parents=True, exist_ok=True)
     config_path.write_text(json.dumps(config, indent=1), encoding="utf-8")
@@ -1254,6 +1353,29 @@ NO_DLC_TEXT = ("DLC ownership can't be verified this way. You won't be able to a
 #: When the wizard and the window choose the low-memory settings by themselves: less than this many
 #: MiB that Windows will still promise to programs.
 LOW_MEMORY_BELOW_MB = 6000
+
+
+def ask_on_console(ask=input, say=print):
+    """The wizard's question when the copy did not pass the check: a function of the check's result
+    for :func:`prepare_source` that answers True (use it anyway), False (stop) or :data:`DELETE`
+    (delete the old copy, offered only for a copy in the patcher's own folder, with its size)."""
+    def decide(checked: dict) -> bool | str:
+        want = checked.get("expected_version")
+        options = {"1": False, "stop": False, "2": True, "anyway": True}
+        say("\nThis copy did not pass the check. What now?")
+        say("  1  Stop                Nothing is built. Choose another copy and run the patcher again.")
+        say("  2  Use it anyway       The game may not work"
+            + (f", and co-op players with {want} will refuse it." if want else "."))
+        if checked.get("delete"):
+            say(f"  3  Delete the old copy ({gb_text(checked['delete']['bytes'])})   It is in the patcher's folder; "
+                "then sign in with Steam again.")
+            options.update({"3": DELETE, "delete": DELETE})
+        while True:
+            reply = (ask(f"{', '.join(key for key in options if key.isdigit())} [1]: ") or "1").strip().lower()
+            if reply in options:
+                return options[reply]
+            say("  Type one of: " + ", ".join(key for key in options if key.isdigit()))
+    return decide
 
 
 def wizard(ask=input, say=print, defaults: dict | None = None) -> dict:
@@ -1987,7 +2109,11 @@ def main(argv: list[str] | None = None) -> int:
     build_parser.add_argument("--graphics", choices=("vulkan", "gles3"), default="vulkan")
     build_parser.add_argument("--steam", action="store_true", help="sign in with Steam and download the game into the "
                               "patcher's folder (asks the account name, the password and the Steam Guard code)")
-    build_parser.add_argument("--use-anyway", action="store_true", help="build with game files that did not pass the check")
+    build_parser.add_argument("--use-anyway", action="store_true", help="build with game files that did not pass "
+                              "the check (another game version, or changed files); the game may not work")
+    build_parser.add_argument("--delete-old-copy", action="store_true", help="when the game copy in the patcher's own "
+                              "folder (a Steam download or an unpacked zip) does not pass the check, delete it and "
+                              "stop; a folder you gave is never deleted")
     build_parser.add_argument("--accept-terms", action="store_true", help="agree to Unity's terms and the Android SDK "
                               "licence, under which the tools are downloaded")
     build_parser.add_argument("--machine", action="store_true", help="print the stages' own lines (@progress ...)")
@@ -2128,7 +2254,7 @@ def main(argv: list[str] | None = None) -> int:
             pcupdates.remember_server(answers["server"])
             build(answers["target"], answers["out"], None if answers.get("steam") else answers["depot"] or args.depot,
                   args.tools, args.parts, args.work, server=answers["server"], low_memory=answers["low_memory"],
-                  accept_terms=True, steam=bool(answers.get("steam")))
+                  use_anyway=ask_on_console(), accept_terms=True, steam=bool(answers.get("steam")))
             return 0
         if not args.no_update_check:
             pcupdates.refuse_if_too_old(pcupdates.at_start(args.server))
@@ -2136,7 +2262,8 @@ def main(argv: list[str] | None = None) -> int:
         build(args.target, args.out, args.depot, args.tools, args.parts, args.work, args.abi,
               None if str(args.server).lower() == "none" else args.server, args.low_memory, args.jobs, args.generics,
               args.graphics, args.use_anyway, args.accept_terms, Console(args.machine), not args.no_isolation,
-              args.wait_for_memory, release_url=args.release_url, steam=args.steam, optimize=args.optimize)
+              args.wait_for_memory, release_url=args.release_url, steam=args.steam, optimize=args.optimize,
+              delete_old=args.delete_old_copy)
         return 0
     except ToolError as error:
         print(f"error: {error}", file=sys.stderr, flush=True)
